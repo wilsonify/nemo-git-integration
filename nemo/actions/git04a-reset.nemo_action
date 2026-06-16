@@ -1,6 +1,0 @@
-[Nemo Action]
-Name=Git Reset
-Comment=Undo changes
-Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04a-reset.sh "%P" "%F"
-Selection=s
-Extensions=any

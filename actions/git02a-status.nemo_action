@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Status
+Comment=Display the git status
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/status.sh "%P"
+Selection=any
+Extensions=dir

@@ -2,9 +2,9 @@
 
 setup() {
   TEST_DIR=$(mktemp -d)
-  SCRIPT="$TEST_DIR/s04e-unpull.sh"
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  cp "$SOURCE_DIR/s04-delete/s04e-unpull.sh" "$SCRIPT"
+  SCRIPT="$TEST_DIR/unpull.sh"
+  SOURCE_DIR="${BATS_TEST_DIRNAME}/../scripts"
+  cp "$SOURCE_DIR/unpull.sh" "$SCRIPT"
   chmod +x "$SCRIPT"
 
   cd "$TEST_DIR"
@@ -71,6 +71,8 @@ teardown() {
 }
 
 @test "successful reset without stash" {
+  git config user.name "Test User"
+  git config user.email "test@example.com"
   mkdir -p "$HOME/.cache/nemo_git_pull_state"
   ORIGINAL_HEAD=$(git rev-parse HEAD)
   echo "$ORIGINAL_HEAD" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"

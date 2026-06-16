@@ -2,9 +2,9 @@
 
 setup() {
   TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT_NAME="s01b-clone.sh"
-  SCRIPT_PATH="$SOURCE_DIR/s01-create/$SCRIPT_NAME"
+  SOURCE_DIR="${BATS_TEST_DIRNAME}/../scripts"
+  SCRIPT_NAME="clone.sh"
+  SCRIPT_PATH="$SOURCE_DIR/$SCRIPT_NAME"
 
   cp "$SCRIPT_PATH" "$TEST_DIR/$SCRIPT_NAME"
   chmod +x "$TEST_DIR/$SCRIPT_NAME"

@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Unpull
+Comment=Reset as if you had not pulled
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/unpull.sh "%P"
+Selection=s
+Extensions=any

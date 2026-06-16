@@ -2,9 +2,9 @@
 
 setup() {
   TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s04c-unclone.sh"
-  cp "$SOURCE_DIR/s04-delete/s04c-unclone.sh" "$SCRIPT"
+  SOURCE_DIR="${BATS_TEST_DIRNAME}/../scripts"
+  SCRIPT="$TEST_DIR/unclone.sh"
+  cp "$SOURCE_DIR/unclone.sh" "$SCRIPT"
   chmod +x "$SCRIPT"
 
   export ZENITY_LOG="$TEST_DIR/zenity_log.txt"

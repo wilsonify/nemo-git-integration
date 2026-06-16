@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Add
+Comment=Add file to the staging area
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/add.sh "%P" "%F"
+Selection=s
+Extensions=any

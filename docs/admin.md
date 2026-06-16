@@ -6,120 +6,139 @@ nav_order: 3
 
 # Administrator Guide
 
-This guide covers administrative tasks, system setup, and configuration for **Nemo Git Integration**.
+This guide covers administrative tasks, system setup, and configuration.
 
 ---
 
-## System Requirements
+## Linux (Nemo)
 
-- **Operating System:** Debian-based Linux (tested on Linux Mint Debian Edition)  
-- **Window Manager:** Cinnamon  
-- **File Manager:** Nemo (>= 5.6.4)  
-- **Dependencies:**
-  - `git` – version control system
-  - `zenity` – provides graphical dialogs
-  - `nemo-python` – provides Nemo Python extension support
+### System Requirements
 
-## Install dependencies
+- **OS:** Debian-based (tested on Linux Mint Debian Edition)
+- **Desktop:** Cinnamon
+- **File Manager:** Nemo (>= 5.6.4)
+- **Dependencies:** `git`, `zenity`, `nemo-python`
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git zenity nemo-python
+```
+
+### Install
+
+```bash
 make install
 ```
 
-## Updates
-
-Use the provided Makefile for re-installation and updates:
+### Verify Installation
 
 ```bash
-make uninstall   # Removes installed actions
-make install     # Copies *.nemo_action files and scripts to correct locations
+# Action files
+ls ~/.local/share/nemo/actions/git_*.nemo_action
+
+# Python extension
+ls ~/.local/share/nemo-python/extensions/nemo_git_status.py
 ```
 
-## Verify Installation
+In Nemo: **Edit -> Plugins** -> enable **Nemo Git Integration**.
 
-Ensure the following directories and files exist:
-
-ls ~/.local/share/nemo/actions/
-ls ~/.local/share/nemo-python/extensions/
-
-In Nemo, enable or disable extension via:  
-
-Edit → Plugins
-
-You should see **Nemo Git Integration** (or `nemo-git-status`) in the extension list.
-
-![extension enabled](img2.png)
-
-Enable the extension in Nemo:
-
-Open Nemo → Edit → Plugins
-
-Enable Nemo Git Integration
-
-Restart Nemo
+Restart Nemo:
 
 ```bash
-nemo -q
-nemo &
+nemo -q && nemo &
 ```
 
-## More Resources
+### Uninstall
 
-- [Building & Installation](developer/building.md) - Full build and packaging instructions
-- [User Guide](user.md) - End-user installation and usage
+```bash
+make uninstall
+nemo -q && nemo &
+```
+
+---
+
+## Windows (File Explorer)
+
+### System Requirements
+
+- Windows 10 or later
+- [Git for Windows](https://git-scm.com) (adds `git.exe` to PATH)
+- PowerShell 5.1+
+
+### Install (Current User)
+
+No admin rights needed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+Context menu entries appear immediately.
+
+### Install (All Users / System-Wide)
+
+Requires admin (writes to `HKCR:\`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -SystemWide
+```
+
+### Registry Entries
+
+Entries are created under:
+
+| Scope | Registry path |
+|-------|--------------|
+| Current user | `HKCU\Software\Classes\Directory\Background\shell\git_*` |
+| Current user | `HKCU\Software\Classes\Directory\shell\git_*` |
+| Current user | `HKCU\Software\Classes\*\shell\git_*` |
+| All users | `HKCR\Directory\Background\shell\git_*` |
+| All users | `HKCR\Directory\shell\git_*` |
+| All users | `HKCR\*\shell\git_*` |
+
+### Uninstall
+
+```powershell
+# Current user
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
+
+# System-Wide (requires admin)
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1 -SystemWide
+```
+
+---
 
 ## Configuration
 
-Git User Identity
+### Git User Identity
 
-Many scripts perform Git commits;
-
-ensure Git is configured in the CI/user environment:
+Scripts that commit require a configured Git identity:
 
 ```bash
-git config --global user.name "Name"
-git config --global user.email "name@example.com"
+git config --global user.name "Your Name"
+git config --global user.email "your@email.com"
 ```
 
-For per-repo configuration:
+### Logging & Cache
 
-```bash
-cd /path/to/repo
-git config user.name "Repo Admin"
-git config user.email "repo@example.com"
-```
+- **Linux:** Branch state cached in `~/.cache/nemo_git_*`. Zenity logs: `export ZENITY_LOG=~/zenity_debug.log`
+- **Windows:** No persistent cache; all dialogs via Windows Forms.
 
-Logging & Cache
-
-Temporary cache files for branch state are stored in:
-
-~/.cache/nemo_git_prev_branch
-~/.cache/nemo_git_current_branch
-
-Zenity logs can be captured for debugging:
-
-export ZENITY_LOG=~/zenity_debug.log
-
-## Advanced CI Setup
-
-For automated testing in GitHub Actions:
-
-Configure Git user in the workflow:
+---
 
 ## Troubleshooting
 
-| Issue | Resolution
-| ----- | ----------
-| Scripts not visible in Nemo | Verify nemo-python installed and files exist in ~/.local/share/nemo-python/extensions/
-| Git commands fail in scripts | Check Git user identity (git config) and permissions
-| Zenity dialogs fail | Ensure zenity is installed and executable in $PATH
-| CI tests fail | Make sure the CI runner sets Git user/email and HOME environment correctly
+| Issue | Resolution |
+|-------|-----------|
+| **Linux:** Scripts not visible in Nemo | Verify `nemo-python` installed; check `~/.local/share/nemo/actions/` exists; restart Nemo |
+| **Linux:** Git commands fail | Check `git config` identity and file permissions |
+| **Linux:** No status columns | Enable extension in **Edit -> Plugins** |
+| **Windows:** No context menu | Run `install.ps1` again; check `$LASTEXITCODE` -eq 0 |
+| **Windows:** "Operation completed successfully" error | Harmless -- stderr from `reg import`; exit code 0 means success |
+| **Windows:** Git not recognized | Install [Git for Windows](https://git-scm.com) and restart PowerShell |
+| **Both:** CI tests fail | Ensure Git user/email are set in CI environment |
 
-- **scripts not visible**:  
-  Ensure `nemo-python` is installed and the scripts files exist in the correct directory:
+## More Resources
 
-```bash
-ls ~/.local/share/nemo-python/extensions/
-```
+- [Building & Installation](developer/building.md) -- Full build and packaging instructions
+- [User Guide](user.md) -- End-user installation and usage

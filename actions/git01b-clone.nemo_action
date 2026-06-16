@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Clone
+Comment=Clone a git repository into the current directory
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/clone.sh "%P"
+Selection=any
+Extensions=dir

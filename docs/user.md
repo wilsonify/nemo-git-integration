@@ -7,55 +7,104 @@ has_children: true
 
 # User Guide
 
-This guide explains how to use **Nemo Git Integration** as an end-user.  
-It assumes you have **Nemo** (the Cinnamon file manager) installed.
+This guide explains how to use **Git Integration** from your file explorer.  
+Supports **Nemo** (Linux/Cinnamon) and **Windows File Explorer**.
 
 ---
 
-![Screenshot from 2025-10-30 09-26-24.png](../Screenshot%20from%202025-10-30%2009-26-24.png)
+## Installation
+
+### Linux (Nemo)
+
+```bash
+git clone https://github.com/wilsonify/nemo-git-integration.git
+cd nemo-git-integration
+make install
+# Restart Nemo
+nemo -q && nemo &
+```
+
+### Windows (File Explorer)
+
+```powershell
+git clone https://github.com/wilsonify/nemo-git-integration.git
+cd nemo-git-integration
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+Context menu entries appear immediately — no restart needed.
 
 ---
 
-## Using Git Actions
+## Right-Click Targets
 
-All Git actions are accessed via **right-click** on files or folders in Nemo.
+Operations are registered on the specific right-click target that makes sense.
+Right-click the right place to see the actions you need.
 
-### 1. Create
+### Empty Space (Background)
 
-- **Git Init** – Initialize a folder as a Git repository.  
-- **Git Clone** – Clone a remote repository.  
-- **Git Branch** – Create and switch to a new branch.
+Right-click **empty space** in a folder to see repository-level operations:
 
-### 2. Read
+| Operation | What it does |
+|-----------|-------------|
+| **Git Init** | Initialize a folder as a Git repository |
+| **Git Clone** | Clone a remote repository (asks for URL) |
+| **Git Status** | Show working tree state |
+| **Git Log** | View recent commit history |
+| **Git Fetch** | Sync with remote without merging |
+| **Git Pull** | Pull remote changes into current branch |
+| **Git Push** | Push commits to remote |
+| **Git Uninit** | Remove `.git` directory |
+| **Git Unpull** | Undo the last pull |
+| **Git Unpush** | Undo the last push |
 
-- **Git Status** – Shows working tree state.  
-- **Git Log** – View recent commits.  
-- **Git Fetch** – Sync with remote without merging.
+### Folder (Directory)
 
-### 3. Update
+Right-click **a folder** to see operations that act on a specific directory:
 
-- **Git Pull** – Merge remote changes into the current branch.  
-- **Git Add** – Stage selected files.  
-- **Git Commit** – Commit staged changes.  
-- **Git Push** – Push commits to the remote repository.
+| Operation | What it does |
+|-----------|-------------|
+| **Git Init** | Initialize the selected folder as a repo |
+| **Git Clone** | Clone into the selected folder |
+| **Git Status** | Show working tree state |
+| **Git Log** | View recent commit history |
+| **Git Fetch** | Sync with remote without merging |
+| **Git Pull** | Pull remote changes |
+| **Git Push** | Push commits to remote |
+| **Git Branch** | Create or switch branches |
+| **Git Add** | Stage all files in the folder |
+| **Git Commit** | Commit staged changes |
+| **Git Reset** | Discard local changes in the folder |
+| **Git Uninit** | Remove `.git` directory |
+| **Git Unclone** | Delete the cloned repository |
+| **Git Unpull** | Undo the last pull |
+| **Git Unpush** | Undo the last push |
+| **Git Unstage** | Unstage all files in the folder |
+| **Git Uncommit** | Undo the last commit |
 
-### 4. Delete / Undo
+### File
 
-- **Git Reset** – Undo changes in the working directory.  
-- **Git Uninit** – Remove `.git` directory.  
-- **Git Unclone** – Delete cloned repository.  
-- **Git Unbranch** – Delete a local branch.  
-- **Git Unpull / Unadd / Uncommit / Unpush** – Roll back previous operations.
+Right-click **a file** to see file-level operations:
+
+| Operation | What it does |
+|-----------|-------------|
+| **Git Add** | Stage the selected file |
+| **Git Commit** | Commit staged changes |
+| **Git Reset** | Discard changes to the selected file |
+| **Git Unstage** | Unstage the selected file |
+| **Git Uncommit** | Undo the last commit |
 
 ---
 
 ## Tips
 
-- Zenity dialogs are used for confirmations and errors.  
-- Columns show Git status in the Nemo list view.  
+- **Linux:** Zenity dialogs are used for confirmations and inputs.  
+- **Linux:** Git status columns appear in Nemo list view when the Python extension is enabled (Edit → Plugins → Nemo Git Integration).  
+- **Windows:** Dialogs use native Windows Forms (MessageBox, input boxes, list boxes).  
+- **Windows:** Registry entries are per-user by default; use `install.ps1 -SystemWide` (as admin) for all users.
 
 ## More Resources
 
-- [Uninstall Guide](user/uninstall.md) - Complete uninstallation instructions
-- [Developer Guide](developer.md) - For modifying the scripts
-- [Administrator Guide](admin.md) - For system setup and configuration
+- [Uninstall Guide](user/uninstall.md) — Complete uninstallation instructions
+- [Developer Guide](developer.md) — For modifying the scripts
+- [Administrator Guide](admin.md) — For system setup and configuration

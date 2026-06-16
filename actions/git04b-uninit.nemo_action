@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Uninit
+Comment=Remove .git folder
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/uninit.sh "%P"
+Selection=s
+Extensions=any

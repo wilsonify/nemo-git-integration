@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-
 @test "installation creates layout file" {
   run ./install.sh
   [ "$status" -eq 0 ]

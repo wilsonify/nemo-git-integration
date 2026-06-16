@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Unstage
+Comment=Unstage files
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/unadd.sh "%P" "%F"
+Selection=s
+Extensions=any

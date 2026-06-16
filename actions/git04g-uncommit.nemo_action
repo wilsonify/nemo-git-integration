@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Uncommit
+Comment=Undo the last commit but keep changes staged
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/uncommit.sh "%P" "%F"
+Selection=s
+Extensions=any

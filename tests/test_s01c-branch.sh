@@ -2,9 +2,9 @@
 
 setup() {
   TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT_NAME="s01c-branch.sh"
-  SCRIPT_PATH="$SOURCE_DIR/s01-create/$SCRIPT_NAME"
+  SOURCE_DIR="${BATS_TEST_DIRNAME}/../scripts"
+  SCRIPT_NAME="branch.sh"
+  SCRIPT_PATH="$SOURCE_DIR/$SCRIPT_NAME"
 
   cp "$SCRIPT_PATH" "$TEST_DIR/$SCRIPT_NAME"
   chmod +x "$TEST_DIR/$SCRIPT_NAME"
@@ -41,7 +41,7 @@ teardown() {
   export ZENITY_BRANCH_SELECTION="[New Branch]"
   export ZENITY_NEW_BRANCH_NAME="feature/test-branch"
 
-  run "$TEST_DIR/s01c-branch.sh" "$TEST_DIR"
+  run "$TEST_DIR/branch.sh" "$TEST_DIR"
 
   [ "$status" -eq 0 ]
   BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -63,7 +63,7 @@ teardown() {
 
   export ZENITY_BRANCH_SELECTION="feature/other"
 
-  run "$TEST_DIR/s01c-branch.sh" "$TEST_DIR"
+  run "$TEST_DIR/branch.sh" "$TEST_DIR"
 
   [ "$status" -eq 0 ]
   BRANCH=$(git rev-parse --abbrev-ref HEAD)

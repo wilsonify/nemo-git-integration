@@ -7,27 +7,9 @@ has_children: true
 
 # Developer Guide
 
-This extension is designed for the **Nemo File Manager**.
+This project provides Git context menu integration for **Nemo** (Linux) and **Windows File Explorer**.
 
-It provides additional columns in the **List View** related to the Git status of files.
-
-This guide is for developers who want to understand, modify, and test the **Nemo Git Integration** actions and extensions.
-
-## 7. Contributing
-
-1. Open an Issue to discuss proposed changes.
-1. Fork the repository.
-1. Create a feature branch.
-1. Implement and test your changes.
-1. Commit and push your branch.
-1. Submit a Pull Request to the main repository.
-
-## More Resources
-
-- [Building & Installation](developer/building.md)
-- [GPG Signing](developer/gpg-signing.md)
-- [Maintainer Validation](developer/maintainer-validation.md)
-- [Public Key](developer/public-key.asc)
+This guide is for developers who want to understand, modify, and test the code.
 
 ---
 
@@ -35,23 +17,29 @@ This guide is for developers who want to understand, modify, and test the **Nemo
 
 ```txt
 .
-├── icons/                 # PNG icons and README for visual enhancements
-├── nemo/                 # Contains .nemo_action files for context menu integration
-│   └── actions/          # Each file corresponds to a specific Git operation
-├── nemo-git-integration/ # Backing scripts grouped by CRUD-like categories
-│   ├── s01-create/       # Scripts for repo creation (init, clone, branch)
-│   ├── s02-read/         # Scripts for reading repo state (status, log, fetch)
-│   ├── s03-update/       # Scripts for updating (pull, add, commit, push)
-│   └── s04-delete/       # Scripts for undoing changes (reset, uninit, etc.)
-├── nemo-python/ # Python extension columns and helpers
-│ └── extensions/
-├── tests/                # Bats-compatible test scripts for integration logic
-├── makefile              # Install/uninstall .nemo_action files
-├── LICENSE               # Licensing information
-└── README.md             # This documentation
+├── actions/               # .nemo_action files (Linux) - one per Git operation
+├── scripts/               # Shell scripts (Linux) - zenity-based Git dialogs
+├── windows/               # Windows implementation
+│   ├── scripts/           # PowerShell scripts - one per Git operation
+│   ├── lib/               # PowerShell module (git-helpers.psm1)
+│   ├── install.ps1        # Windows installer (generates .reg + reg import)
+│   └── uninstall.ps1      # Windows uninstaller (removes registry keys)
+├── config/                # Nemo action tree config
+├── icons/                 # PNG icons for context menus
+├── nemo-python/           # Python Nemo extension (status columns)
+│   └── extensions/        # nemo_git_status.py
+├── tests/                 # BATS tests (Linux) and Python tests
+├── docs/                  # Jekyll documentation site
+├── makefile               # Linux install/uninstall/test targets
+├── install.sh             # Linux user-local install script
+├── uninstall.sh           # Linux uninstall script
+├── LICENSE
+└── README.md
 ```
 
 ## 2. Development Quick Start
+
+### Linux
 
 ```bash
 git clone https://github.com/wilsonify/nemo-git-integration.git
@@ -62,106 +50,131 @@ export PYTHONPATH=$PWD/extensions
 make test-all
 ```
 
-## 3. Development Guidelines
+### Windows
 
-Scripts are organized into CRUD-style categories for clarity:
-
-Category Folder Example Scripts
-Create s01-create init, clone, branch
-Read s02-read status, log, fetch
-Update s03-update pull, add, commit, push
-Delete s04-delete reset, uninit, unbranch
-
-### 3.1 Zenity Dialogs
-
-Scripts use Zenity for user dialogs.
-To mock Zenity during testing:
-
-```commandline
-export PATH="$TEST_DIR:$PATH"
-echo '#!/bin/bash' > "$TEST_DIR/zenity"
-echo 'echo "[Zenity Mock] $@" >&2' >> "$TEST_DIR/zenity"
-chmod +x "$TEST_DIR/zenity"
+```powershell
+git clone https://github.com/wilsonify/nemo-git-integration.git
+cd nemo-git-integration
+# Install context menu entries
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+# Test - right-click a file/folder to see Git operations
+# Uninstall
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
 ```
 
-### 3.2 Caching
+## 3. How It Works
 
-Branch state is cached in: ```~/.cache/nemo_git_*```
+### Linux (Nemo Actions)
 
-## 4. Developing Nemo Extensions (Python)
+Each `.nemo_action` file in `actions/` defines a context menu entry that runs the corresponding shell script in `scripts/`. The `.nemo_action` files use placeholders (%P for directory, %F for selected files) and `Selection` filters (`d` for directories, `f` for files, `s` for single, `m` for multiple).
 
-The Python-based Nemo extensions add Git-related columns such as repository name, branch, and status.
-Reference: [Nemo source code on GitHub](https://github.com/linuxmint/nemo/tree/master/libnemo-extension)
+Shell scripts use **Zenity** for dialogs (input boxes, confirmation, file selection).
 
-4.1 Key Interfaces from nemo-python
+### Windows (Registry + PowerShell)
 
-from gi.repository import Nemo, GObject
+The `install.ps1` generates a `.reg` file and imports it via `reg import`, creating Explorer context menu entries under:
+- `*\shell\git_*` - appears when right-clicking files
+- `Directory\shell\git_*` - appears when right-clicking folders
+- `Directory\Background\shell\git_*` - appears when right-clicking empty space
 
-Nemo.ColumnProvider
-Nemo.InfoProvider
-Nemo.NameAndDescProvider
+Each entry runs a PowerShell script in `windows/scripts/` that uses `System.Windows.Forms` for native Windows dialogs.
 
-Run Tests with Make:
+## 4. Adding a New Operation
+
+### Linux
+
+1. Create `scripts/<name>.sh` with a Zenity dialog
+2. Create `actions/<name>.nemo_action` with the appropriate `Selection` and `Exec` line
+3. Add a test in `tests/`
+4. Run `make install && make test`
+
+### Windows
+
+1. Create `windows/scripts/<name>.ps1` with WinForms dialogs
+2. Add the entry to `windows/install.ps1` menu definition array
+3. Add the key path to `windows/uninstall.ps1` keys list
+4. Run `windows\install.ps1 && windows\uninstall.ps1` to test
+
+## 5. Script Details
+
+### Linux Shell Scripts
+
+- Location: `scripts/*.sh`
+- Dependencies: `git`, `zenity`, standard Unix tools
+- First argument: directory path (%P), subsequent: selected files (%F)
+- Use `zenity --entry` for input, `zenity --question` for confirmations, `zenity --error` for errors
+- Test with a mock `zenity` script in `$PATH`
+
+### Windows PowerShell Scripts
+
+- Location: `windows/scripts/*.ps1`
+- Dependencies: `git`, PowerShell 5.1+
+- First argument: directory path (%V for background, %1 for folder/file), second: selected items (%*)
+- Shared module: `windows/lib/git-helpers.psm1` provides `Show-GuiInput`, `Show-GuiList`, `Show-GuiYesNo`, `Show-GuiError`, `Get-GitDirectory`, `Test-GitRepo`, `Get-ShortFolderName`
+- Tests: use Pester (see `tests/windows/`)
+
+## 6. Testing
 
 ```bash
 make test-all                # Shell + Python
-make test                    # Shell
+make test                    # Shell (BATS)
 make test-python             # All Python tests
-make test-python-security    # Security-only tests
-make test-python-performance # Performance tests
-make test-python-unit        # Unit-only
-make test-python-integration # Integration tests
 ```
 
-## 6. Debugging
+Windows tests use Pester (run from repo root):
 
-### 6.1 Run Nemo in Debug Mode
+```powershell
+Invoke-Pester -Path tests/
+```
 
-NEMO_DEBUG=Actions,Window nemo --debug
+## 7. Debugging
 
-### 6.2 Capture Zenity Logs
-
-export ZENITY_LOG=~/zenity_debug.log
-
-### Prevent commit errors by setting a Git identity
+### Linux
 
 ```bash
-git config --global user.name "CI Runner"
-git config --global user.email "ci@example.com"
+NEMO_DEBUG=Actions,Window nemo --debug
+export ZENITY_LOG=~/zenity_debug.log
 ```
 
-## Action Syntax Cheatsheet
+### Windows
 
-Some useful nemo_action stuff to help understand the code
+```powershell
+# Run a script directly to see output
+powershell -NoProfile -ExecutionPolicy Bypass -File windows\scripts\status.ps1 "C:\path\to\repo"
+# Check registry entries
+Get-ChildItem "HKCU:\Software\Classes\Directory\Background\shell\" | Where-Object { $_.PSChildName -like 'git_*' }
+```
 
-%P: This placeholder represents the full path to the directory containing the selected file or folder. This ensures that the command navigates to the correct directory before executing the Git command.
+## 8. Action Syntax Reference (Nemo)
 
-%F: This represents the full path to the selected file.
+| Placeholder | Meaning |
+|-------------|---------|
+| `%P` | Full path to the containing directory |
+| `%F` | Full path to the selected file(s) |
+| `%N` | Filename without path |
 
-%N: This represents the filename without the path, useful for commit messages.
+| Selection Filter | Meaning |
+|------------------|---------|
+| `s` | Single selection only |
+| `m` | Multiple selection allowed |
+| `a` | Any selection (one or more) |
+| `f` | Files selected |
+| `d` | Directories selected |
 
-## valid Selection(s)
+Script arguments mapping: `$1` = %P (directory), `$@` = %F (selected files).
 
-s: Action is available when only one item is selected.
+## 9. Contributing
 
-m: Action is available when multiple items are selected.
+1. Open an Issue to discuss proposed changes.
+2. Fork the repository.
+3. Create a feature branch.
+4. Implement and test your changes.
+5. Commit and push your branch.
+6. Submit a Pull Request.
 
-a: Action is available when one or more items are selected.
+## More Resources
 
-f: Action is available when files are selected.
-
-d: Action is available when directories are selected.
-
-You can combine these values to create more specific conditions. For example:
-
-af: Action is available when one or more files are selected.
-
-ad: Action is available when one or more directories are selected.
-
-adf: Action is available when one or more directories or files are selected.
-
-## Explanation
-
-"$1" is the path to the current directory (%P in .nemo_action).
-
-"$@" handles the selected files (%F in .nemo_action).
+- [Building & Installation](developer/building.md)
+- [GPG Signing](developer/gpg-signing.md)
+- [Maintainer Validation](developer/maintainer-validation.md)
+- [Public Key](developer/public-key.asc)

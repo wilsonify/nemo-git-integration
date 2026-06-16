@@ -1,6 +1,0 @@
-[Nemo Action]
-Name=Git UnPull
-Comment=reset as if you had not pulled updates from the remote repository
-Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04e-unpull.sh "%P"
-Selection=s
-Extensions=any

@@ -2,9 +2,9 @@
 
 setup() {
   TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s03a-pull.sh"
-  cp "$SOURCE_DIR/s03-update/s03a-pull.sh" "$SCRIPT"
+  SOURCE_DIR="${BATS_TEST_DIRNAME}/../scripts"
+  SCRIPT="$TEST_DIR/pull.sh"
+  cp "$SOURCE_DIR/pull.sh" "$SCRIPT"
   chmod +x "$SCRIPT"
 
   # Create a mock zenity

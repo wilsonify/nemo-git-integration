@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Unpush
+Comment=Force push to undo last push
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/unpush.sh "%P"
+Selection=s
+Extensions=any

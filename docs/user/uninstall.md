@@ -173,50 +173,34 @@ DISPLAY=:0 nemo &
 
 If automated scripts don't remove everything, manually check and remove files:
 
-### System-Wide Locations
+### Linux
 
 ```bash
-# Check and remove action files
-sudo rm -f /usr/share/nemo/actions/git*.nemo_action
+# Remove action files
+rm -f ~/.local/share/nemo/actions/git_*.nemo_action
 
-# Check and remove script directory
-sudo rm -rf /usr/share/nemo-git-integration
+# Remove scripts
+rm -rf ~/.local/share/nemo/scripts
 
-# Check and remove Python extension
-sudo rm -f /usr/share/nemo-python/extensions/nemo_git_status.py
-sudo rm -rf /usr/share/nemo-python/extensions/__pycache__
-
-# Check and remove configuration
-sudo rm -f /etc/xdg/nemo/actions/actions-tree.json
-
-# Check and remove icons
-sudo rm -f /usr/share/icons/hicolor/scalable/apps/{add-file,construction,create,happy-file,important-file,winking-file}.png
-
-# Update icon cache
-sudo gtk-update-icon-cache -f /usr/share/icons/hicolor
-```
-
-### User-Local Locations
-
-```bash
-# Check and remove action files
-rm -f ~/.local/share/nemo/actions/git*.nemo_action
-
-# Check and remove script directory
-rm -rf ~/.local/share/nemo/nemo-git-integration
-
-# Check and remove Python extension
+# Remove Python extension
 rm -f ~/.local/share/nemo-python/extensions/nemo_git_status.py
 rm -rf ~/.local/share/nemo-python/extensions/__pycache__
 
-# Check and remove configuration
+# Remove configuration
 rm -f ~/.config/nemo/actions/actions-tree.json
-
-# Check and remove icons
-rm -f ~/.local/share/icons/{add-file,construction,create,happy-file,important-file,winking-file}.png
 
 # Clear Nemo cache
 rm -rf ~/.cache/nemo
+```
+
+### Windows
+
+```powershell
+# Remove registry entries (current user)
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
+
+# For system-wide install (requires admin)
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1 -SystemWide
 ```
 
 ## Forcing Nemo to Reload
@@ -306,26 +290,36 @@ exit $EXIT_CODE
 
 ## File Locations Reference
 
-### System-Wide Installation Paths
-
-| Type | Location |
-| ---- | -------- |
-| Action files | `/usr/share/nemo/actions/*.nemo_action` |
-| Shell scripts | `/usr/share/nemo-git-integration/s0*/*.sh` |
-| Python extension | `/usr/share/nemo-python/extensions/nemo_git_status.py` |
-| Configuration | `/etc/xdg/nemo/actions/actions-tree.json` |
-| Icons | `/usr/share/icons/hicolor/scalable/apps/*.png` |
-
-### User-Local Installation Paths
+### Linux (Nemo)
 
 | Type | Location |
 | ---- | -------- |
 | Action files | `~/.local/share/nemo/actions/*.nemo_action` |
-| Shell scripts | `~/.local/share/nemo/nemo-git-integration/s0*/*.sh` |
+| Shell scripts | `~/.local/share/nemo/scripts/*.sh` |
 | Python extension | `~/.local/share/nemo-python/extensions/nemo_git_status.py` |
 | Configuration | `~/.config/nemo/actions/actions-tree.json` |
 | Icons | `~/.local/share/icons/*.png` |
 | Cache | `~/.cache/nemo/` |
+
+### Linux (System-Wide)
+
+| Type | Location |
+| ---- | -------- |
+| Action files | `/usr/share/nemo/actions/*.nemo_action` |
+| Shell scripts | `/usr/share/nemo-git-integration/scripts/*.sh` |
+| Python extension | `/usr/share/nemo-python/extensions/nemo_git_status.py` |
+| Configuration | `/etc/xdg/nemo/actions/actions-tree.json` |
+| Icons | `/usr/share/icons/hicolor/scalable/apps/*.png` |
+
+### Windows (File Explorer)
+
+| Type | Location |
+| ---- | -------- |
+| PowerShell scripts | `windows/scripts/*.ps1` (from repo) |
+| Module | `windows/lib/git-helpers.psm1` (from repo) |
+| Registry (current user) | `HKCU\Software\Classes\*\shell\git_*` (files) |
+| Registry (current user) | `HKCU\Software\Classes\Directory\shell\git_*` (folders) |
+| Registry (current user) | `HKCU\Software\Classes\Directory\Background\shell\git_*` (empty space) |
 
 ## Getting Help
 

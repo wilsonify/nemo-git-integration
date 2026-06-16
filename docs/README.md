@@ -58,11 +58,11 @@ docs/
 
 The site uses just-the-docs navigation with the following hierarchy:
 
-1. **Home** (index.md)
-2. **User Guide** (user.md) - Parent page
+1. **Home** (index.md) — Cross-platform overview, quick-start for both OSes
+2. **User Guide** (user.md) — Parent page; right-click target tables, OS-specific tips
    - Uninstall and Cleanup (user/uninstall.md)
-3. **Administrator Guide** (admin.md)
-4. **Developer Guide** (developer.md) - Parent page
+3. **Administrator Guide** (admin.md) — Linux and Windows admin sections, troubleshooting
+4. **Developer Guide** (developer.md) — Parent page; project structure, both platforms
    - Building and Installing (developer/building.md)
    - GPG Signing Setup (developer/gpg-signing.md)
    - Maintainer Validation (developer/maintainer-validation.md)

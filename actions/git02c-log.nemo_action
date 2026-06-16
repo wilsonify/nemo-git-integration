@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Log
+Comment=Display the git log
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/log.sh "%P"
+Selection=any
+Extensions=dir

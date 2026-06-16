@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Commit
+Comment=Commit file with a message
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/commit.sh "%P" "%F"
+Selection=notnone
+Extensions=any

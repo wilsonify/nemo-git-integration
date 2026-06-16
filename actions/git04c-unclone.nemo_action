@@ -1,0 +1,6 @@
+[Nemo Action]
+Name=Git Unclone
+Comment=Safely unclone a git repository
+Exec=__HOME__/.local/share/nemo/nemo-git-integration/scripts/unclone.sh "%P"
+Selection=s
+Extensions=any

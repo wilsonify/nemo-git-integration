@@ -1,0 +1,17 @@
+#!/bin/bash
+TARGET_DIR="$1"
+cd "$TARGET_DIR" || {
+  zenity --error --title="Directory Error" --text="Cannot access directory:\n$TARGET_DIR"
+  exit 1
+}
+if [ ! -d ".git" ]; then
+  zenity --error --title="Not a Git Repo" --text="'$TARGET_DIR' is not a Git repository."
+  exit 1
+fi
+LOG_OUTPUT=$(git log --graph --decorate --oneline --simplify-by-decoration 2>&1)
+EXIT_CODE=$?
+if [ $EXIT_CODE -ne 0 ]; then
+  zenity --error --title="Git Error" --text="git log failed:\n$LOG_OUTPUT"
+  exit $EXIT_CODE
+fi
+zenity --text-info --title="Git Log: $(basename "$TARGET_DIR")" --width=800 --height=600 --filename=<(echo "$LOG_OUTPUT")
