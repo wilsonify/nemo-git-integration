@@ -72,6 +72,13 @@ def test_resolve_repo_root(temp_git_repo):
     assert resolved == temp_git_repo
 
 
+def test_resolve_repo_root_terminates_outside_git_repo(tmp_path):
+    """Walking up from a non-git path must stop at the filesystem root."""
+    nested = tmp_path / "a" / "b" / "c"
+    os.makedirs(nested)
+    assert resolve_repo_root(str(nested)) is None
+
+
 # --------------------------
 # File Info and Cache Tests
 # --------------------------
@@ -102,7 +109,7 @@ def test_cache_reuse(temp_git_repo):
 
     # immediately fetch again; should not run new git commands
     time.sleep(0.5)
-    info2 = get_file_git_info(readme)
+    get_file_git_info(readme)
     t1 = list(cache._data.values())[0][0]
     assert t0 == t1  # cache reused
 
