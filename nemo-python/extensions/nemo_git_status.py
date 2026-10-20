@@ -101,11 +101,14 @@ def resolve_repo_root(path: str) -> Optional[str]:
         if os.path.isfile(path):
             path = os.path.dirname(path)
         cur = os.path.abspath(path)
-        while cur != "/" and cur:
+        while cur:
             git_dir = os.path.join(cur, ".git")
             if os.path.isdir(git_dir):
                 return cur
-            cur = os.path.dirname(cur)
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
     except (OSError, ValueError):
         pass
     return None
