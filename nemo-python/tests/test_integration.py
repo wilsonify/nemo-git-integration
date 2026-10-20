@@ -5,19 +5,14 @@ Tests the complete workflow and interaction with real git repositories
 """
 
 import subprocess
-# Mock the gi module for testing
-import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
-sys.modules['gi'] = type(sys)('gi')
-sys.modules['gi.repository'] = type(sys)('gi.repository')
-sys.modules['gi.repository.Nemo'] = type(sys)('Nemo')
-sys.modules['gi.repository.GObject'] = type(sys)('GObject')
-
-from nemo_git_status import get_file_git_info, resolve_repo_root, cache
+# The gi mocks live in conftest.py; overriding them here with empty modules
+# broke the import of nemo_git_status.
+from nemo_git_status import get_file_git_info, cache
 
 
 class TestGitIntegration:
