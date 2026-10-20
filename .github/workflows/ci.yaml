@@ -3,9 +3,8 @@ name: CI/CD Pipeline
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, master]
   push:
-    branches: [main, master]
+    branches: ['**']
     tags:
       - 'v*'
 
@@ -52,6 +51,34 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/nemo-python/extensions
         run: make test-all
+
+      - name: Run Python tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/nemo-python/extensions
+        run: |
+          python -m pytest nemo-python/tests/ -v --tb=short
+
+  # The Python extension is meant to run on Nemo's Windows builds too, but the
+  # suite mocks gi/GObject and needs no system packages, so it is cheap to test
+  # there and catch platform-specific import breakage early.
+  test-windows:
+    name: Run Python Tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
 
       - name: Run Python tests
         env:
