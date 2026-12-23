@@ -1,11 +1,11 @@
 import pytest
-
 from nemo_git_status import (
     parse_porcelain_status,
-    parse_untracked,
     parse_porcelain_v1,
     parse_porcelain_v2,
+    parse_untracked,
 )
+
 
 # -----------------------------
 # parse_untracked fuzz tests

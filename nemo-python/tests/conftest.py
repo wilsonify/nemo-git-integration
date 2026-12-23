@@ -63,4 +63,3 @@ sys.modules['gi.repository.GObject'] = MockGObject
 def setup_gi_mocks():
     """Automatically setup gi mocks for all tests"""
     # This ensures mocks are available in all test modules
-    pass

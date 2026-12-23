@@ -5,10 +5,11 @@ Security tests for nemo_git_status.py
 
 import importlib.util
 import os
+
 # Mock the gi module for testing
 import sys
 import tempfile
-from os.path import dirname, abspath
+from os.path import abspath, dirname
 
 sys.modules['gi'] = type(sys)('gi')
 sys.modules['gi.repository'] = type(sys)('gi.repository')

@@ -1,6 +1,5 @@
 import pytest
-from nemo_git_status import uri_to_path, should_skip
-
+from nemo_git_status import should_skip, uri_to_path
 
 # --------------------------
 # uri_to_path fuzz tests

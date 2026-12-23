@@ -5,6 +5,7 @@ Tests the complete workflow and interaction with real git repositories
 """
 
 import subprocess
+
 # Mock the gi module for testing
 import sys
 import tempfile
@@ -17,7 +18,7 @@ sys.modules['gi.repository'] = type(sys)('gi.repository')
 sys.modules['gi.repository.Nemo'] = type(sys)('Nemo')
 sys.modules['gi.repository.GObject'] = type(sys)('GObject')
 
-from nemo_git_status import get_file_git_info, resolve_repo_root, cache
+from nemo_git_status import cache, get_file_git_info
 
 
 class TestGitIntegration:

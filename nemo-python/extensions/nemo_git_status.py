@@ -12,10 +12,9 @@ import re
 import subprocess
 import threading
 import time
-from typing import Dict, Optional, Tuple
-from urllib.parse import urlparse, unquote
+from urllib.parse import unquote, urlparse
 
-from gi.repository import Nemo, GObject
+from gi.repository import GObject, Nemo
 
 # Configuration
 CACHE_TTL = 3  # seconds
@@ -35,7 +34,7 @@ logger = logging.getLogger(__name__)
 #  Git Utilities
 # ============================================================
 
-def run_git(repo_root: str) -> Optional[dict]:
+def run_git(repo_root: str) -> dict | None:
     """
     Run git commands to fetch repository information.
     Uses parameterized commands for security and optimized error handling.
@@ -80,7 +79,7 @@ def run_git(repo_root: str) -> Optional[dict]:
         return None
 
 
-def _run_git_command(repo_root: str, args: list) -> Optional[str]:
+def _run_git_command(repo_root: str, args: list) -> str | None:
     """
     Execute a git command with proper security measures.
     
@@ -137,7 +136,7 @@ def _is_safe_path(path: str) -> bool:
         return False
 
 
-def parse_porcelain_status(lines) -> Dict[str, str]:
+def parse_porcelain_status(lines) -> dict[str, str]:
     """
     Parse `git status --porcelain[=v2] --branch` output into per-file status.
     
@@ -236,7 +235,7 @@ def parse_porcelain_v1(line):
     return None, None
 
 
-def resolve_repo_root(path: str) -> Optional[str]:
+def resolve_repo_root(path: str) -> str | None:
     """
     Find git repository root efficiently.
     
@@ -269,7 +268,7 @@ def resolve_repo_root(path: str) -> Optional[str]:
     return None
 
 
-def uri_to_path(uri: str) -> Optional[str]:
+def uri_to_path(uri: str) -> str | None:
     """
     Convert a 'file://...' URI into a local filesystem path.
     
@@ -336,12 +335,12 @@ class GitCache:
 
     def __init__(self, max_size: int = MAX_CACHE_SIZE):
         self._lock = threading.RLock()  # Use RLock for nested calls
-        self._data: Dict[str, Tuple[float, dict]] = {}
+        self._data: dict[str, tuple[float, dict]] = {}
         self._max_size = max_size
         self._hits = 0
         self._misses = 0
 
-    def get(self, repo_root: str) -> Optional[dict]:
+    def get(self, repo_root: str) -> dict | None:
         """
         Get cached repository info if still valid.
         

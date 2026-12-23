@@ -5,13 +5,12 @@ import time
 
 import pytest
 from nemo_git_status import (
-    run_git,
+    cache,
+    get_file_git_info,
     parse_porcelain_status,
     resolve_repo_root,
-    get_file_git_info,
-    cache,
+    run_git,
 )
-
 
 # --------------------------
 # Fixtures

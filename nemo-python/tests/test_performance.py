@@ -4,6 +4,7 @@ Performance tests for nemo_git_status.py
 """
 import os
 import subprocess
+
 # Mock the gi module for testing
 import sys
 import tempfile

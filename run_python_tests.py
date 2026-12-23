@@ -3,9 +3,9 @@
 Test runner for nemo-git-integration Python tests
 """
 
-import sys
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 # Add the project root to Python path
