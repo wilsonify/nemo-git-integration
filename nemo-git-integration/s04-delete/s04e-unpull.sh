@@ -1,20 +1,28 @@
 #!/bin/bash
+set -u
 
-TARGET_DIR="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
+
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
+
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
 STATE_DIR="$HOME/.cache/nemo_git_pull_state"
 
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
+  exit 1
+fi
+cd "$REPO_ROOT" || {
+  fb_error "Directory Error" "Cannot access directory:\n$REPO_ROOT"
   exit 1
 }
 
-if [ ! -d ".git" ]; then
-  zenity --error --title="Not a Git Repository" --text="The folder is not a Git repository."
-  exit 1
-fi
-
 if [ ! -d "$STATE_DIR" ]; then
-  zenity --error --title="State Missing" --text="No pull state found to undo."
+  fb_error "State Missing" "No pull state found to undo."
   exit 1
 fi
 
@@ -22,38 +30,46 @@ PULL_HEAD_FILE="$STATE_DIR/head_before_pull"
 STASHED_FILE="$STATE_DIR/was_stashed"
 
 if [ ! -f "$PULL_HEAD_FILE" ]; then
-  zenity --error --title="State Missing" --text="Missing saved HEAD commit hash."
+  fb_error "State Missing" "Missing saved HEAD commit hash."
   exit 1
 fi
 
 ORIGINAL_HEAD=$(cat "$PULL_HEAD_FILE")
-WAS_STASHED=$(cat "$STASHED_FILE")
-
-CURRENT_HEAD=$(git rev-parse HEAD)
-
-if [ "$CURRENT_HEAD" = "$ORIGINAL_HEAD" ]; then
-  zenity --info --title="Nothing to Undo" --text="Current HEAD matches saved state; no pull to undo."
-  exit 0
-fi
-
-# Reset to original HEAD commit (undo pull)
-git reset --hard "$ORIGINAL_HEAD"
-if [ $? -ne 0 ]; then
-  zenity --error --title="Reset Failed" --text="Failed to reset to $ORIGINAL_HEAD."
+if ! git -C "$REPO_ROOT" cat-file -e "${ORIGINAL_HEAD}^{commit}" 2>/dev/null; then
+  fb_error "State Missing" "Saved HEAD commit '$ORIGINAL_HEAD' was not found in this repository."
   exit 1
 fi
 
-# Restore stash if we stashed before
-if [ "$WAS_STASHED" = "true" ]; then
-  git stash apply
-  if [ $? -eq 0 ]; then
-    zenity --info --title="Unpull Success" --text="Reset to pre-pull state and restored stash."
-  else
-    zenity --warning --title="Unpull Warning" --text="Reset succeeded but failed to apply stash."
-  fi
-else
-  zenity --info --title="Unpull Success" --text="Reset to pre-pull state."
+WAS_STASHED="false"
+[ -f "$STASHED_FILE" ] && WAS_STASHED=$(cat "$STASHED_FILE")
+
+CURRENT_HEAD=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)
+if [ "$CURRENT_HEAD" = "$ORIGINAL_HEAD" ]; then
+  fb_info "Nothing to Undo" "Current HEAD matches saved state; no pull to undo."
+  rm -rf -- "$STATE_DIR"
+  exit 0
 fi
 
-# Clean up state files
-rm -rf "$STATE_DIR"
+if ! fb_question "Confirm Undo Pull" "Reset '$REPO_ROOT' back to commit $ORIGINAL_HEAD?\n\nCommits brought by the last pull will be removed."; then
+  fb_info "Cancelled" "No changes were made."
+  exit 0
+fi
+
+OUTPUT=$(git -C "$REPO_ROOT" reset --hard "$ORIGINAL_HEAD" 2>&1)
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  fb_error "Reset Failed" "Failed to reset to $ORIGINAL_HEAD:\n\n$OUTPUT"
+  exit "$STATUS"
+fi
+
+if [ "$WAS_STASHED" = "true" ]; then
+  if STASH_OUT=$(git -C "$REPO_ROOT" stash apply 2>&1); then
+    fb_info "Unpull Success" "Repository: $REPO_ROOT\nReset to pre-pull state and restored stash."
+  else
+    fb_warning "Unpull Warning" "Reset succeeded but failed to apply stash:\n\n$STASH_OUT"
+  fi
+else
+  fb_info "Unpull Success" "Repository: $REPO_ROOT\nReset to pre-pull state."
+fi
+
+rm -rf -- "$STATE_DIR"
