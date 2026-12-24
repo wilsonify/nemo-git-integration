@@ -1,93 +1,80 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s04b-uninit.sh"
-  cp "$SOURCE_DIR/s04-delete/s04b-uninit.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  # Mock zenity with log
-  ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  export ZENITY_LOG
-  export PATH="$TEST_DIR:$PATH"
-
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--question"* ]]; then
-  exit 0  # simulate user says "Yes"
-elif [[ "$*" == *"--error"* || "$*" == *"--warning"* ]]; then
-  exit 1
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  # Setup minimal Git repo
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init > /dev/null
+  setup_sandbox "s04-delete/s04b-uninit.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
 }
 
 teardown() {
-  /bin/rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
-@test "successfully uninitializes a Git repo" {
-  [ -d "$TEST_DIR/.git" ]
-
-  run "$SCRIPT" "$TEST_DIR"
+@test "successfully removes .git and keeps files" {
+  [ -d "$REPO_DIR/.git" ]
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  [ ! -d "$TEST_DIR/.git" ]
+  [ ! -d "$REPO_DIR/.git" ]
+  [ -f "$REPO_DIR/file.txt" ]
+  grep -q -- "--question" "$ZENITY_LOG"
+  grep -q "Git Uninit Success" "$ZENITY_LOG"
+}
 
-  run grep -- "--question" "$ZENITY_LOG"
-  run grep -- "--info" "$ZENITY_LOG"
+@test "confirmation text explains that files stay" {
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  grep -q "Your files will stay" "$ZENITY_LOG"
+  grep -q "$REPO_DIR" "$ZENITY_LOG"
 }
 
 @test "fails if directory is not accessible" {
-  run "$SCRIPT" "/nonexistent/dir"
+  run "$SCRIPT_PATH" "/nonexistent/dir"
   [ "$status" -ne 0 ]
-  run grep -- "Directory Error" "$ZENITY_LOG"
+  grep -q "Directory Error" "$ZENITY_LOG"
 }
 
-@test "warns if directory is not a git repository" {
+@test "reports Not a Git Repository for a plain folder" {
   mkdir "$TEST_DIR/notagit"
-  run "$SCRIPT" "$TEST_DIR/notagit"
+  run "$SCRIPT_PATH" "$TEST_DIR/notagit"
   [ "$status" -ne 0 ]
-  run grep -- "No Git Repo" "$ZENITY_LOG"
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
 
 @test "aborts cleanly when user cancels uninit" {
-  # simulate cancel
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock Cancel] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--question"* ]]; then
-  exit 1
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  run "$SCRIPT" "$TEST_DIR"
+  export ZENITY_QUESTION_STATUS=1
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  [ -d "$TEST_DIR/.git" ]
-
-  run grep -- "Uninit Cancelled" "$ZENITY_LOG"
+  [ -d "$REPO_DIR/.git" ]
+  grep -q "Uninit Cancelled" "$ZENITY_LOG"
 }
 
 @test "shows error if .git removal fails" {
-  # Mock rm to simulate failure (works even as root, unlike chmod)
-  cat <<'EOF' > "$TEST_DIR/rm"
+  cat > "$TEST_DIR/bin/rm" <<'EOF'
 #!/bin/bash
 echo "[rm Mock] $@" >> "$ZENITY_LOG"
-exit 1  # Simulate rm failure
+exit 1
 EOF
-  chmod +x "$TEST_DIR/rm"
-
-  run "$SCRIPT" "$TEST_DIR"
+  chmod +x "$TEST_DIR/bin/rm"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -ne 0 ]
+  grep -q "Git Uninit Failed" "$ZENITY_LOG"
+}
 
-  run grep -- "Git Uninit Failed" "$ZENITY_LOG"
+@test "refuses to remove metadata for a linked worktree" {
+  git -C "$REPO_DIR" worktree add -q -b wt-branch "$TEST_DIR/wt"
+  run "$SCRIPT_PATH" "$TEST_DIR/wt"
+  [ "$status" -ne 0 ]
+  grep -q "Not Supported" "$ZENITY_LOG"
+  [ -d "$REPO_DIR/.git" ]
+}
+
+@test "uses the repository root when run from a subfolder" {
+  mkdir -p "$REPO_DIR/sub"
+  run "$SCRIPT_PATH" "$REPO_DIR/sub"
+  [ "$status" -eq 0 ]
+  [ ! -d "$REPO_DIR/.git" ]
+  [ -f "$REPO_DIR/file.txt" ]
+  grep -q "$REPO_DIR" "$ZENITY_LOG"
 }
