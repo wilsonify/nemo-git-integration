@@ -28,7 +28,7 @@ for FILE in "${SELECTED_FILES[@]}"; do
     STAGE_ERRORS+=("$FILE: $OUTPUT")
   fi
 done
-if [ "${#STAGE_ERRORS[@]}" -gt 0 ]; then
+if [[ "${#STAGE_ERRORS[@]}" -gt 0 ]]; then
   MSG=""
   for e in "${STAGE_ERRORS[@]}"; do MSG+="$e\n"; done
   fb_error "Commit Failed" "Could not stage files for commit:\n\n$MSG"
@@ -41,14 +41,14 @@ if ! COMMIT_MSG=$(fb_entry "Git Commit" "Enter a commit message:"); then
 fi
 COMMIT_MSG="${COMMIT_MSG//$'\r'/}"
 COMMIT_MSG="${COMMIT_MSG//$'\n'/ }"
-if [ -z "$COMMIT_MSG" ]; then
+if [[ -z "$COMMIT_MSG" ]]; then
   fb_warning "Empty Commit Message" "No commit message entered. Commit aborted."
   exit 1
 fi
 
 OUTPUT=$(git -C "$REPO_ROOT" commit -m "$COMMIT_MSG" 2>&1)
 STATUS=$?
-if [ "$STATUS" -eq 0 ]; then
+if [[ "$STATUS" -eq 0 ]]; then
   HASH=$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || printf 'unknown')
   BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
   fb_info "Commit Successful" "Repository: $REPO_ROOT\nBranch: '$BRANCH'\nCommitted ($HASH):\n\n$COMMIT_MSG"
