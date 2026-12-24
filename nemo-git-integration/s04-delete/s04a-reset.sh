@@ -39,7 +39,7 @@ for FILE in "${SELECTED_FILES[@]}"; do
   fi
 done
 
-if [ "${#ERRORS[@]}" -eq 0 ]; then
+if [[ "${#ERRORS[@]}" -eq 0 ]]; then
   BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
   fb_info "Restore Complete" "Restored the selected files in '$REPO_ROOT' to their last committed state.\nBranch: '$BRANCH'"
 else
