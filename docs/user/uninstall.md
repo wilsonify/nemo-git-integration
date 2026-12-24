@@ -7,49 +7,36 @@ nav_order: 1
 
 # Uninstall and Cleanup Guide
 
-This guide provides detailed instructions for completely removing nemo-git-integration from your system.
-
-## Table of Contents
-
-1. [Overview](#overview)
-2. [Quick Uninstall](#quick-uninstall)
-3. [Comprehensive Cleanup](#comprehensive-cleanup)
-4. [Verification](#verification)
-5. [Troubleshooting](#troubleshooting)
-6. [Manual Cleanup](#manual-cleanup)
-7. [Forcing Nemo to Reload](#forcing-nemo-to-reload)
-
-## Overview
-
-The nemo-git-integration package can be installed in two ways:
-
-- **System-wide** (via `.deb` package): Files installed to `/usr/share/`, `/etc/xdg/`
-- **User-local** (via `install.sh`): Files installed to `~/.local/`, `~/.config/`
-
-Complete removal requires:
-
-1. Removing installed files
-2. Clearing Nemo caches
-3. Forcing Nemo to reload configuration
+This guide explains how to remove nemo-git-integration from your system.
 
 ## Quick Uninstall
 
-### For User-Local Installation
+### User-local installation
 
 ```bash
 ./uninstall.sh
 ```
 
-This will:
+If you installed with the curl installer and have no checkout:
 
-- Remove all `.nemo_action` files
-- Remove script directories
-- Remove Python extensions
-- Remove configuration files
-- Clear Nemo cache
-- Restart Nemo
+```bash
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/uninstall.sh | bash
+```
 
-### For System-Wide Installation (Debian Package)
+Uninstall removes only files owned by this project:
+
+- Action files in `~/.local/share/nemo/actions/` (the 18 `git*.nemo_action` files and any listed in the manifest)
+- The Git submenu and its actions from `~/.config/nemo/actions-tree.json` (other entries stay; the file is deleted only if nothing else remains)
+- Scripts in `~/.local/share/nemo-git-integration/` and the legacy `~/.local/share/nemo/nemo-git-integration/`
+- `~/.local/share/nemo-python/extensions/nemo_git_status.py` and its `__pycache__/*.pyc` files
+- Undo state: `~/.cache/nemo_git_prev_branch`, `nemo_git_current_branch`, `nemo_git_branch_created`, and `~/.cache/nemo_git_pull_state/`
+- Legacy leftovers: the old wrong-path `~/.config/nemo/actions/actions-tree.json` (only when it belongs to this project) and legacy icon files
+
+It does **not** delete `~/.cache/nemo`, other Nemo actions, other layout entries,
+or close Nemo. If the layout file is malformed, uninstall leaves it untouched and
+exits non-zero after removing the other files.
+
+### System-wide installation (Debian package)
 
 ```bash
 sudo apt-get purge nemo-git-integration
@@ -61,283 +48,156 @@ Or:
 sudo dpkg --purge nemo-git-integration
 ```
 
-The `purge` operation ensures complete removal including configuration files.
-
-## Comprehensive Cleanup
-
-If the standard uninstall leaves residual files, use the comprehensive cleanup script:
-
-### Clean User-Local Installation Only
-
-```bash
-./uninstall.sh
-```
-
-### Clean System-Wide Installation Only
+### System-wide files installed by script
 
 ```bash
 sudo ./uninstall.sh --system
 ```
 
-### Clean Both User-Local and System-Wide
+This removes system actions in `/usr/share/nemo/actions/`, `/usr/share/nemo-git-integration/`,
+`/usr/share/nemo-python/extensions/nemo_git_status.py`, the legacy
+`/etc/xdg/nemo/actions/actions-tree.json` (only if ours), and legacy icons.
+
+### Both user and system
 
 ```bash
-./uninstall.sh --all
+sudo ./uninstall.sh --all
 ```
 
-Note: This requires `sudo` for system-wide cleanup.
+Root is required for system-wide cleanup. If run without root, user files are
+removed and system cleanup reports that root is required.
+
+Flags: `--system`, `--all`, `--verify`, `--help`.
 
 ## Verification
 
-After uninstalling, verify complete removal:
-
 ```bash
 ./uninstall.sh --verify
 ```
 
-This script checks:
+This checks system-wide and user-local locations, the layout entries (via the
+layout helper when available), legacy paths, and running Nemo processes.
 
-- System-wide locations (`/usr/share/`, `/etc/xdg/`)
-- User-local locations (`~/.local/`, `~/.config/`)
-- Running Nemo processes
-
-### Expected Output
-
-If successful:
+Expected clean output includes:
 
 ```txt
-✓ All nemo-git-integration files successfully removed!
+Total checks performed: N
+Files/directories found: 0
+
+[INFO] All nemo-git-integration files successfully removed!
 ```
 
-If files remain:
+If files remain, it lists `Found: ...` lines and exits non-zero.
 
-```txt
-✗ Found N remaining file(s) or directory(ies).
+## Restart Nemo
+
+Uninstall does not restart Nemo. To reload actions and extensions:
+
+```bash
+nemo -q
+nemo &
 ```
+
+There is no need to delete `~/.cache/nemo`; it is preserved on purpose.
+If the menu still shows old entries, log out and back in or reboot.
 
 ## Troubleshooting
 
-### Git Menu Items Still Appear After Uninstall
+### Git menu items still appear after uninstall
 
-**Cause**: Nemo caches action files and doesn't automatically reload.
+1. Restart Nemo: `nemo -q; nemo &`
+2. Run `./uninstall.sh --verify` and check for remaining entries.
+3. If needed, log out and back in.
 
-**Solutions** (try in order):
+### Permission denied errors
 
-1. **Clear cache and restart Nemo:**
-
-   ```bash
-   rm -rf ~/.cache/nemo
-   nemo -q
-   sleep 2
-   nemo &
-   ```
-
-2. **Log out and log back in:**
-   This ensures all Nemo processes are terminated and caches are cleared.
-
-3. **Reboot the system:**
-   If the above doesn't work, a full reboot ensures complete cleanup.
-
-### Permission Denied Errors
-
-**Cause**: Trying to remove system files without root privileges.
-
-**Solution**:
+System cleanup needs root:
 
 ```bash
-sudo ./uninstall.sh --all --system
+sudo ./uninstall.sh --system
 ```
 
-### Nemo Won't Restart
+### Files still present after cleanup
 
-**Cause**: Display environment not available or Nemo already running.
-
-**Solution**:
-
-```bash
-# Kill all Nemo processes
-killall nemo
-# Wait a moment
-sleep 2
-# Restart Nemo
-DISPLAY=:0 nemo &
-```
-
-### Files Still Present After Cleanup
-
-**Cause**: Files installed in non-standard locations or by other tools.
-
-**Solution**: See [Manual Cleanup](#manual-cleanup) section.
+Check the paths below and remove only this project's files.
 
 ## Manual Cleanup
 
-If automated scripts don't remove everything, manually check and remove files:
-
-### System-Wide Locations
+### System-wide locations
 
 ```bash
-# Check and remove action files
 sudo rm -f /usr/share/nemo/actions/git*.nemo_action
-
-# Check and remove script directory
 sudo rm -rf /usr/share/nemo-git-integration
-
-# Check and remove Python extension
 sudo rm -f /usr/share/nemo-python/extensions/nemo_git_status.py
-sudo rm -rf /usr/share/nemo-python/extensions/__pycache__
-
-# Check and remove configuration
+sudo rm -f /usr/share/nemo-python/extensions/__pycache__/nemo_git_status.*.pyc
+# Only if it belongs to nemo-git-integration:
 sudo rm -f /etc/xdg/nemo/actions/actions-tree.json
-
-# Check and remove icons
 sudo rm -f /usr/share/icons/hicolor/scalable/apps/{add-file,construction,create,happy-file,important-file,winking-file}.png
-
-# Update icon cache
 sudo gtk-update-icon-cache -f /usr/share/icons/hicolor
 ```
 
-### User-Local Locations
+### User-local locations
 
 ```bash
-# Check and remove action files
 rm -f ~/.local/share/nemo/actions/git*.nemo_action
-
-# Check and remove script directory
+rm -rf ~/.local/share/nemo-git-integration
 rm -rf ~/.local/share/nemo/nemo-git-integration
-
-# Check and remove Python extension
 rm -f ~/.local/share/nemo-python/extensions/nemo_git_status.py
-rm -rf ~/.local/share/nemo-python/extensions/__pycache__
-
-# Check and remove configuration
-rm -f ~/.config/nemo/actions/actions-tree.json
-
-# Check and remove icons
+rm -f ~/.local/share/nemo-python/extensions/__pycache__/nemo_git_status.*.pyc
+rm -rf ~/.cache/nemo_git_pull_state
+rm -f ~/.cache/nemo_git_prev_branch ~/.cache/nemo_git_current_branch ~/.cache/nemo_git_branch_created
 rm -f ~/.local/share/icons/{add-file,construction,create,happy-file,important-file,winking-file}.png
-
-# Clear Nemo cache
-rm -rf ~/.cache/nemo
+# Remove only the Git submenu from ~/.config/nemo/actions-tree.json; keep other entries.
+# Legacy file, only if it exists and belongs to this project:
+rm -f ~/.config/nemo/actions/actions-tree.json
 ```
 
-## Forcing Nemo to Reload
-
-Nemo caches configuration and action files. To force a complete reload:
-
-### Method 1: Restart Nemo (Quickest)
-
-```bash
-nemo -q          # Quit Nemo
-sleep 2          # Wait for complete shutdown
-nemo &           # Restart in background
-```
-
-### Method 2: Clear Cache and Restart
-
-```bash
-rm -rf ~/.cache/nemo    # Remove cache
-nemo -q                 # Quit Nemo
-sleep 2                 # Wait
-nemo &                  # Restart
-```
-
-### Method 3: Log Out and Log Back In
-
-This is the most thorough method:
-
-1. Save all work
-2. Log out of your session
-3. Log back in
-4. Nemo will start fresh with no cached data
-
-### Method 4: Reboot (Most Thorough)
-
-For complete certainty:
-
-```bash
-sudo reboot
-```
-
-### Method 5: Using Desktop Environment Tools
-
-If using Cinnamon:
-
-1. Open System Settings
-2. Go to "Extensions" or "Nemo Settings"
-3. Disable/Enable or restart Nemo from there
-
-## Validation Checklist for Maintainers
-
-Use this checklist to confirm complete removal:
-
-- [ ] Run `./uninstall.sh --verify` - all checks pass
-- [ ] Right-click a folder in Nemo - no Git menu items appear
-- [ ] Check `~/.local/share/nemo/actions/` - no `git*.nemo_action` files
-- [ ] Check `/usr/share/nemo/actions/` - no `git*.nemo_action` files
-- [ ] Check `~/.cache/nemo/` - directory doesn't exist or is empty
-- [ ] No `nemo_git_status.py` in `~/.local/share/nemo-python/extensions/`
-- [ ] No `nemo_git_status.py` in `/usr/share/nemo-python/extensions/`
-- [ ] Nemo restarts without errors
-- [ ] No nemo-git-integration package in `dpkg -l | grep nemo-git`
-
-## Advanced: Infrastructure-as-Code Testing
-
-For automated testing in CI/CD:
-
-```bash
-#!/bin/bash
-# Test complete uninstall
-
-# Install the package
-./install.sh
-
-# Verify installation
-test -f ~/.local/share/nemo/actions/git01a-init.nemo_action
-
-# Uninstall
-./uninstall.sh
-
-# Verify removal
-./uninstall.sh --verify
-EXIT_CODE=$?
-
-# Exit with verification result
-exit $EXIT_CODE
-```
+Do not delete `~/.cache/nemo`.
 
 ## File Locations Reference
 
-### System-Wide Installation Paths
+### User-local installation paths
 
 | Type | Location |
 | ---- | -------- |
-| Action files | `/usr/share/nemo/actions/*.nemo_action` |
-| Shell scripts | `/usr/share/nemo-git-integration/s0*/*.sh` |
-| Python extension | `/usr/share/nemo-python/extensions/nemo_git_status.py` |
-| Configuration | `/etc/xdg/nemo/actions/actions-tree.json` |
-| Icons | `/usr/share/icons/hicolor/scalable/apps/*.png` |
-
-### User-Local Installation Paths
-
-| Type | Location |
-| ---- | -------- |
-| Action files | `~/.local/share/nemo/actions/*.nemo_action` |
-| Shell scripts | `~/.local/share/nemo/nemo-git-integration/s0*/*.sh` |
+| Action files | `~/.local/share/nemo/actions/git*.nemo_action` |
+| Scripts and helper | `~/.local/share/nemo-git-integration/` (`s0*`, `lib/`, `actions-tree.json`, `manifest.txt`) |
 | Python extension | `~/.local/share/nemo-python/extensions/nemo_git_status.py` |
-| Configuration | `~/.config/nemo/actions/actions-tree.json` |
-| Icons | `~/.local/share/icons/*.png` |
-| Cache | `~/.cache/nemo/` |
+| Menu layout | `~/.config/nemo/actions-tree.json` (user file, merged by installer) |
+| Layout backups | `~/.config/nemo/actions-tree.json.bak.YYYYmmdd-HHMMSS` |
+| Undo state | `~/.cache/nemo_git_*` |
+| Legacy scripts (removed) | `~/.local/share/nemo/nemo-git-integration/` |
+| Legacy layout (removed only if ours) | `~/.config/nemo/actions/actions-tree.json` |
+| Nemo cache (kept) | `~/.cache/nemo/` |
+
+### System-wide installation paths
+
+| Type | Location |
+| ---- | -------- |
+| Action files | `/usr/share/nemo/actions/git*.nemo_action` |
+| Scripts and helper | `/usr/share/nemo-git-integration/` |
+| Python extension | `/usr/share/nemo-python/extensions/nemo_git_status.py` |
+| Legacy layout (removed only if ours) | `/etc/xdg/nemo/actions/actions-tree.json` |
+
+## Validation Checklist for Maintainers
+
+- [ ] `./uninstall.sh --verify` passes
+- [ ] Right-click a folder in Nemo - no Git menu appears
+- [ ] `~/.local/share/nemo/actions/` has no `git*.nemo_action` files
+- [ ] `~/.local/share/nemo-git-integration/` is gone
+- [ ] `~/.config/nemo/actions-tree.json` keeps your other entries
+- [ ] No `nemo_git_status.py` in user or system extension folders
+- [ ] `~/.cache/nemo/` still exists with its other contents
+- [ ] Other Nemo actions still work after restarting Nemo
 
 ## Getting Help
 
-If you continue to experience issues after following this guide:
-
 1. Check the [GitHub Issues](https://github.com/wilsonify/nemo-git-integration/issues)
-2. Run `./uninstall.sh --verify` and include output in your issue report
-3. Provide Nemo version: `nemo --version`
-4. Provide OS information: `lsb_release -a`
+2. Run `./uninstall.sh --verify` and include the output
+3. Include `nemo --version` and `lsb_release -a`
 
 ## See Also
 
-- [README.md](../README.md) - Installation and usage
-- [debian/postrm](../debian/postrm) - Debian package removal script
-- [uninstall.sh](../uninstall.sh) - Uninstall script (supports --system, --all, --verify flags)
+- [README.md](../../README.md) - Installation and usage
+- [debian/postrm](../../debian/postrm) - Package removal script
+- [uninstall.sh](../../uninstall.sh) - Uninstall script (`--system`, `--all`, `--verify`, `--help`)
