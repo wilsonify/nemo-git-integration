@@ -1,43 +1,58 @@
 #!/bin/bash
+set -u
 
-TARGET_DIR="$1"
-shift
-SELECTED_FILES=("$@")
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Step 1: Navigate
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
-  exit 1
-}
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
 
-# Step 2: Validate Git repo
-if [ ! -d ".git" ]; then
-  zenity --error --title="Not a Git Repository" --text="This is not a Git repository."
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+shift || true
+SELECTED_FILES=()
+for file in "$@"; do
+  SELECTED_FILES+=("$(git_context_abs_path "$TARGET_DIR" "$file")")
+done
+
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
+git_validate_selected_files "${#SELECTED_FILES[@]}" || exit 1
 
-# Step 3: Confirm intent
-zenity --question --title="Git Unstage" --text="Unstage selected files?" || exit 0
+if ! fb_question "Git Unstage" "Unstage selected files?"; then
+  exit 0
+fi
 
-# Step 4: Run git restore --staged or git reset for each file and collect output
-UNSTAGED_FILES=""
+UNSTAGED=()
+ERRORS=()
 for file in "${SELECTED_FILES[@]}"; do
-  if git restore --staged "$file" 2>/dev/null; then
-    UNSTAGED_FILES+="$file\n"
+  if OUTPUT=$(git -C "$REPO_ROOT" restore --staged -- "$file" 2>&1); then
+    UNSTAGED+=("$file")
+  elif OUTPUT=$(git -C "$REPO_ROOT" reset -q HEAD -- "$file" 2>&1); then
+    UNSTAGED+=("$file")
   else
-    # Fallback for older Git versions without 'git restore'
-    if git reset "$file" 2>/dev/null; then
-      UNSTAGED_FILES+="$file\n"
-    else
-      zenity --warning --title="Unstage Warning" --text="Failed to unstage: $file"
-    fi
+    ERRORS+=("$file: $OUTPUT")
   fi
 done
 
-# Step 5: Show results
-if [ -n "$UNSTAGED_FILES" ]; then
-  zenity --info --title="Git Unstage Successful" \
-    --text="Unstaged the following files:\n$UNSTAGED_FILES"
+if [ "${#ERRORS[@]}" -gt 0 ]; then
+  MSG=""
+  for e in "${ERRORS[@]}"; do MSG+="$e\n"; done
+  if [ "${#UNSTAGED[@]}" -gt 0 ]; then
+    fb_warning "Unstage Incomplete" "Some files could not be unstaged:\n\n$MSG"
+  else
+    fb_error "Git Unstage Failed" "Could not unstage selected files:\n\n$MSG"
+  fi
+  exit 1
+fi
+
+if [ "${#UNSTAGED[@]}" -gt 0 ]; then
+  MSG=""
+  for f in "${UNSTAGED[@]}"; do MSG+="$f\n"; done
+  fb_info "Git Unstage Successful" "Unstaged the following files:\n$MSG"
 else
-  zenity --warning --title="Nothing Unstaged" --text="No files were successfully unstaged."
+  fb_warning "Nothing Unstaged" "No files were successfully unstaged."
 fi
