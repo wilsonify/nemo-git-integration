@@ -1,36 +1,33 @@
 #!/bin/bash
-# Confirm the directory is a Git repo.
-# Confirm the user wants to delete .git.
-# Safely remove .git, with a backup option if desired.
-# Provide clear feedback.
+set -u
 
-TARGET_DIR="$1"
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
-  exit 1
-}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Safety check: is this actually a Git repository?
-if [ ! -d ".git" ]; then
-  zenity --warning --title="No Git Repo" --text="This directory is not a Git repository."
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
+
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
 
-# Confirm destructive action
-zenity --question --title="Confirm Uninit" \
-  --text="This will permanently delete the .git directory in:\n$PWD\n\nAll Git history will be lost.\n\nDo you want to continue?"
+if ! git_context_is_standard_repo "$REPO_ROOT"; then
+  fb_error "Not Supported" "This folder uses a Git worktree or submodule, or is not the repository root.\n\nRemoving its Git metadata here is not supported.\nRepository root: $REPO_ROOT"
+  exit 1
+fi
 
-if [ $? -ne 0 ]; then
-  zenity --info --title="Uninit Cancelled" --text="No changes were made."
+if ! fb_question "Confirm Uninit" "This will permanently delete the .git folder in:\n\n$REPO_ROOT\n\nAll Git history will be lost. Your files will stay.\n\nDo you want to continue?"; then
+  fb_info "Uninit Cancelled" "No changes were made."
   exit 0
 fi
 
-# Attempt to delete the .git directory
-if rm -rf ".git"; then
-  zenity --info --title="Git Uninit Success" \
-    --text="Removed .git directory.\nThis directory is no longer a Git repository."
+if OUTPUT=$(rm -rf -- "$REPO_ROOT/.git" 2>&1); then
+  fb_info "Git Uninit Success" "Removed .git directory. This folder is no longer a Git repository.\n\n$REPO_ROOT"
 else
-  zenity --error --title="Git Uninit Failed" \
-    --text="Could not remove the .git directory."
+  fb_error "Git Uninit Failed" "Could not remove the .git directory:\n\n$OUTPUT"
   exit 1
 fi
