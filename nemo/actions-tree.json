@@ -1,0 +1,162 @@
+{
+  "toplevel": [
+    {
+      "uuid": "nemo-git-integration-git",
+      "type": "submenu",
+      "user-label": "Git",
+      "user-icon": "git",
+      "children": [
+        {
+          "uuid": "git02a-status.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git02c-log.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git03a-pull.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git03d-push.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git03b-add.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git03c-commit.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "git01c-branch.nemo_action",
+          "type": "action",
+          "user-label": null,
+          "user-icon": null,
+          "accelerator": null
+        },
+        {
+          "uuid": "nemo-git-integration-changes",
+          "type": "submenu",
+          "user-label": "Changes",
+          "user-icon": null,
+          "children": [
+            {
+              "uuid": "git04a-reset.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04f-unadd.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04g-uncommit.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            }
+          ]
+        },
+        {
+          "uuid": "nemo-git-integration-repository",
+          "type": "submenu",
+          "user-label": "Repository",
+          "user-icon": null,
+          "children": [
+            {
+              "uuid": "git01a-init.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git01b-clone.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04b-uninit.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04c-unclone.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            }
+          ]
+        },
+        {
+          "uuid": "nemo-git-integration-advanced",
+          "type": "submenu",
+          "user-label": "Advanced",
+          "user-icon": null,
+          "children": [
+            {
+              "uuid": "git02d-fetch.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04e-unpull.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04h-unpush.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            },
+            {
+              "uuid": "git04d-unbranch.nemo_action",
+              "type": "action",
+              "user-label": null,
+              "user-icon": null,
+              "accelerator": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
