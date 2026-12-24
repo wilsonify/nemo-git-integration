@@ -5,6 +5,7 @@ import json
 import os
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -374,8 +375,6 @@ def test_verify_flags_old_untracked_id(workspace):
 
 def test_verify_rejects_misplaced_actions_and_dummy_children(workspace):
     layout = workspace["layout_path"]
-    template = workspace["template"]
-    git_menu = template["toplevel"][0]
     real_actions = [
         action_node("git01a-init.nemo_action"),
         action_node("git02a-status.nemo_action"),
@@ -481,6 +480,61 @@ def test_cli_malformed_layout_returns_error(workspace, capsys):
     assert code == 2
     captured = capsys.readouterr()
     assert "Malformed JSON" in captured.err
+
+
+def outside_path(tmp_path, name="actions-tree.json"):
+    return Path(tmp_path.anchor) / "nemo-sonar-outside-test" / name
+
+
+def test_safe_path_rejects_paths_outside_allowed_directories(tmp_path):
+    with pytest.raises(actions_tree.LayoutError, match="outside the allowed directories"):
+        actions_tree.safe_path(outside_path(tmp_path))
+
+
+def test_safe_path_rejects_home_files_outside_nemo_directories():
+    target = Path.home() / ".bashrc"
+    temp_root = os.path.realpath(tempfile.gettempdir())
+    if os.path.realpath(target).startswith(temp_root + os.sep):
+        pytest.skip("HOME is inside the temporary test directory")
+    with pytest.raises(actions_tree.LayoutError, match="outside the allowed directories"):
+        actions_tree.safe_path(target)
+
+
+def test_layout_operations_reject_paths_outside_allowed_directories(workspace, tmp_path):
+    outside = outside_path(tmp_path)
+    with pytest.raises(actions_tree.LayoutError):
+        actions_tree.load_json_file(outside)
+    with pytest.raises(actions_tree.LayoutError):
+        actions_tree.atomic_write(outside, "{}")
+    with pytest.raises(actions_tree.LayoutError):
+        actions_tree.merge_layout(outside, workspace["template_path"], workspace["actions_dir"])
+    with pytest.raises(actions_tree.LayoutError):
+        actions_tree.remove_layout(outside, [], ["git01a-init.nemo_action"])
+    with pytest.raises(actions_tree.LayoutError):
+        actions_tree.verify_layout(outside, workspace["template_path"], workspace["actions_dir"])
+    assert not outside.exists()
+    assert not outside.parent.exists()
+
+
+def test_validate_template_rejects_action_uuid_with_path_separator(workspace):
+    template = json.loads(json.dumps(workspace["template"]))
+    template["toplevel"][0]["children"].append(action_node("../evil.nemo_action"))
+    with pytest.raises(actions_tree.LayoutError, match="file name"):
+        actions_tree.validate_template(template, workspace["actions_dir"])
+    template["toplevel"][0]["children"][-1] = action_node("sub\\evil.nemo_action")
+    with pytest.raises(actions_tree.LayoutError, match="file name"):
+        actions_tree.validate_template(template, workspace["actions_dir"])
+
+
+def test_cli_rejects_layout_outside_allowed_directories(workspace, tmp_path, capsys):
+    outside = outside_path(tmp_path)
+    code = actions_tree.main([
+        "merge", "--layout", str(outside), "--template", str(workspace["template_path"]),
+        "--actions-dir", str(workspace["actions_dir"]),
+    ])
+    assert code == 2
+    assert "outside the allowed directories" in capsys.readouterr().err
+    assert not outside.exists()
 
 
 def test_real_template_is_valid_and_matches_action_files():
