@@ -1,49 +1,42 @@
 #!/usr/bin/env bats
 
-# Setup: create a temp dir
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT_NAME="s01a-init.sh"
-  SCRIPT_PATH="$SOURCE_DIR/s01-create/$SCRIPT_NAME"
-
-  # Provide clean path in test dir
-  cp "$SCRIPT_PATH" "$TEST_DIR/$SCRIPT_NAME"
-  chmod +x "$TEST_DIR/$SCRIPT_NAME"
-
-  # Mock zenity
-  export PATH="$TEST_DIR:$PATH"
-  cat > "$TEST_DIR/zenity" <<'EOF'
-#!/bin/bash
-echo "[Zenity Mock] $@" >&2
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
+  setup_sandbox "s01-create/s01a-init.sh"
+  mkdir -p "$TEST_DIR/target"
 }
 
-# Teardown: remove the temp dir
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
 @test "s01a-init.sh initializes a git repository successfully" {
-  # Act
-  run "$TEST_DIR/$SCRIPT_NAME" "$TEST_DIR"
-
-  # Assert return code and side effects
+  run "$SCRIPT_PATH" "$TEST_DIR/target"
   [ "$status" -eq 0 ]
-  [ -d "$TEST_DIR/.git" ]
-
-  # Assert the Git repo is really initialized
-  git -C "$TEST_DIR" rev-parse --is-inside-work-tree | grep -q "true"
+  [ -d "$TEST_DIR/target/.git" ]
+  [ "$(git -C "$TEST_DIR/target" rev-parse --is-inside-work-tree)" = "true" ]
+  grep -q "Git Init Success" "$ZENITY_LOG"
 }
 
 @test "s01a-init.sh fails on invalid path" {
-  INVALID_DIR="/nonexistent/path/to/repo"
-  run "$TEST_DIR/$SCRIPT_NAME" "$INVALID_DIR"
-
-  # The script should exit with a failure code
+  run "$SCRIPT_PATH" "/nonexistent/path/to/repo"
   [ "$status" -ne 0 ]
-  # No .git directory should be created
-  [ ! -d "$INVALID_DIR/.git" ]
+  grep -q "Directory Error" "$ZENITY_LOG"
+}
+
+@test "s01a-init.sh rejects a folder that is already a repository" {
+  git -C "$TEST_DIR/target" init -q
+  run "$SCRIPT_PATH" "$TEST_DIR/target"
+  [ "$status" -eq 1 ]
+  grep -q "Already a Git Repository" "$ZENITY_LOG"
+}
+
+@test "s01a-init.sh rejects a subfolder inside an existing repository" {
+  make_repo "$TEST_DIR/repo"
+  mkdir -p "$TEST_DIR/repo/nested"
+  run "$SCRIPT_PATH" "$TEST_DIR/repo/nested"
+  [ "$status" -eq 1 ]
+  grep -q "Already a Git Repository" "$ZENITY_LOG"
+  [ ! -d "$TEST_DIR/repo/nested/.git" ]
 }
