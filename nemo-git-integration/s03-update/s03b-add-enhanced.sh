@@ -11,7 +11,7 @@ get_git_repo_root() {
     local dir="$path"
     
     # If it's a file, get its directory
-    if [ -f "$path" ]; then
+    if [[ -f "$path" ]]; then
         dir="$(dirname "$path")"
     fi
     
@@ -19,8 +19,8 @@ get_git_repo_root() {
     dir="$(realpath "$dir")"
     
     # Walk up to find .git directory
-    while [ "$dir" != "/" ]; do
-        if [ -d "$dir/.git" ]; then
+    while [[ "$dir" != "/" ]]; do
+        if [[ -d "$dir/.git" ]]; then
             echo "$dir"
             return 0
         fi
@@ -41,13 +41,13 @@ for file in "${SELECTED_FILES[@]}"; do
         continue
     fi
     
-    if [ ! -e "$file" ]; then
+    if [[ ! -e "$file" ]]; then
         failed_files["$file"]="File does not exist"
         continue
     fi
     
     repo_root=$(get_git_repo_root "$file")
-    if [ $? -eq 0 ]; then
+    if [[ $? -eq 0 ]]; then
         # Get relative path from repo root
         rel_path=$(realpath --relative-to="$repo_root" "$file")
         repos_to_files["$repo_root"]+="$rel_path "
@@ -57,7 +57,7 @@ for file in "${SELECTED_FILES[@]}"; do
 done
 
 # Show failed files if any
-if [ ${#failed_files[@]} -gt 0 ]; then
+if [[ ${#failed_files[@]} -gt 0 ]]; then
     failed_msg="Some files could not be processed:\n"
     for file in "${!failed_files[@]}"; do
         failed_msg+="$file: ${failed_files[$file]}\n"
@@ -66,7 +66,7 @@ if [ ${#failed_files[@]} -gt 0 ]; then
 fi
 
 # Exit if no files in valid repos
-if [ ${#repos_to_files[@]} -eq 0 ]; then
+if [[ ${#repos_to_files[@]} -eq 0 ]]; then
     zenity --error --title="Git Add - No Valid Files" --text="No files are in valid git repositories."
     exit 1
 fi
@@ -104,10 +104,10 @@ for repo_root in "${!repos_to_files[@]}"; do
     done
     
     result_msg="Repository: $(basename "$repo_root")\n"
-    if [ -n "$added_files" ]; then
+    if [[ -n "$added_files" ]]; then
         result_msg+="Successfully staged:\n$added_files"
     fi
-    if [ -n "$failed_files_in_repo" ]; then
+    if [[ -n "$failed_files_in_repo" ]]; then
         result_msg+="Failed to add: $failed_files_in_repo\n"
     fi
     
