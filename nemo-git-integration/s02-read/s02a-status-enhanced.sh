@@ -6,7 +6,7 @@ TARGET_DIR="$1"
 
 # Function to check if a directory is a git repo
 is_git_repo() {
-    [ -d "$1/.git" ]
+    [[ -d "$1/.git" ]]
 }
 
 # Function to find all git repos in a directory
@@ -41,7 +41,7 @@ show_repo_status() {
     STATUS_OUTPUT=$(git status 2>&1)
     EXIT_CODE=$?
     
-    if [ $EXIT_CODE -ne 0 ]; then
+    if [[ $EXIT_CODE -ne 0 ]]; then
         echo "Error in $repo_name: git status failed:\n$STATUS_OUTPUT"
         return $EXIT_CODE
     fi
@@ -52,7 +52,7 @@ show_repo_status() {
 }
 
 # Check if the target directory exists
-if [ ! -d "$TARGET_DIR" ]; then
+if [[ ! -d "$TARGET_DIR" ]]; then
     zenity --error --title="Error" --text="Directory does not exist: $TARGET_DIR"
     exit 1
 fi
@@ -60,7 +60,7 @@ fi
 # Find all git repositories
 mapfile -t repos < <(find_git_repos "$TARGET_DIR")
 
-if [ ${#repos[@]} -eq 0 ]; then
+if [[ ${#repos[@]} -eq 0 ]]; then
     zenity --error --title="Not a Git Repository" --text="'$TARGET_DIR' and its subdirectories are not Git repositories."
     exit 1
 fi
