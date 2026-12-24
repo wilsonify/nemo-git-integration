@@ -24,8 +24,50 @@ class LayoutError(Exception):
     """Invalid layout or template content."""
 
 
+def allowed_base_dirs():
+    """Return the directories where layout operations are permitted.
+
+    Only Nemo's configuration and install directories, the install root of
+    this helper, and the system temporary directory (used by tests and
+    sandboxed installs) are allowed.
+    """
+    install_root = Path(__file__).resolve().parent.parent
+    home = Path.home()
+    candidates = [
+        home / ".config" / "nemo",
+        home / ".local" / "share" / "nemo-git-integration",
+        home / ".local" / "share" / "nemo",
+        install_root,
+        install_root.parent / "nemo",
+        Path(tempfile.gettempdir()),
+    ]
+    sudo_user = os.environ.get("SUDO_USER")
+    if os.name == "posix" and sudo_user:
+        try:
+            import pwd
+
+            candidates.append(Path(pwd.getpwnam(sudo_user).pw_dir) / ".config" / "nemo")
+        except (ImportError, KeyError):
+            pass
+    bases = []
+    for candidate in candidates:
+        resolved = os.path.realpath(candidate)
+        if resolved and resolved not in bases:
+            bases.append(resolved)
+    return tuple(bases)
+
+
+def safe_path(raw_path):
+    """Canonicalize a path and require it inside an allowed directory."""
+    resolved = os.path.realpath(os.fspath(raw_path))
+    for base_dir in allowed_base_dirs():
+        if resolved == base_dir or resolved.startswith(base_dir + os.sep):
+            return Path(resolved)
+    raise LayoutError(f"Path is outside the allowed directories: {raw_path}")
+
+
 def load_json_file(path, missing_ok=True):
-    path = Path(path)
+    path = safe_path(path)
     if not path.exists():
         if missing_ok:
             return None
@@ -52,6 +94,8 @@ def action_base(uuid):
 
 
 def validate_template(template, actions_dir=None):
+    if actions_dir is not None:
+        actions_dir = safe_path(actions_dir)
     if not isinstance(template, dict) or not isinstance(template.get("toplevel"), list):
         raise LayoutError("Template must contain a 'toplevel' list")
     action_uuids = []
@@ -69,6 +113,8 @@ def validate_template(template, actions_dir=None):
         if node_type == "action":
             if not uuid.endswith(ACTION_SUFFIX):
                 raise LayoutError(f"Action UUID must end with {ACTION_SUFFIX}: {uuid}")
+            if "/" in uuid or "\\" in uuid or uuid in (".", ".."):
+                raise LayoutError(f"Action UUID must be a file name: {uuid}")
             action_uuids.append(uuid)
             if actions_dir is not None and not (Path(actions_dir) / uuid).is_file():
                 raise LayoutError(f"Action file not found: {Path(actions_dir) / uuid}")
@@ -130,7 +176,7 @@ def serialize(doc):
 
 
 def timestamped_backup(path):
-    path = Path(path)
+    path = safe_path(path)
     base = f"{path.name}.bak.{time.strftime('%Y%m%d-%H%M%S')}"
     backup = path.with_name(base)
     counter = 1
@@ -143,7 +189,7 @@ def timestamped_backup(path):
 
 
 def atomic_write(path, data, mode=0o644):
-    path = Path(path)
+    path = safe_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
@@ -160,14 +206,14 @@ def atomic_write(path, data, mode=0o644):
 
 
 def merge_layout(layout_path, template_path, actions_dir=None, dry_run=False, extra_action_uuids=None):
+    layout_path = safe_path(layout_path)
+    template_path = safe_path(template_path)
     template = load_json_file(template_path, missing_ok=False)
     action_uuids, submenu_uuids = validate_template(template, actions_dir)
     our_bases = {action_base(uuid) for uuid in action_uuids}
     if extra_action_uuids:
         our_bases |= {action_base(uuid) for uuid in extra_action_uuids}
     our_submenus = set(submenu_uuids) | {SUBMENU_UUID}
-
-    layout_path = Path(layout_path)
     existing = load_json_file(layout_path, missing_ok=True)
     existed = existing is not None
     base_doc = dict(existing) if existed else {"toplevel": []}
@@ -191,7 +237,7 @@ def merge_layout(layout_path, template_path, actions_dir=None, dry_run=False, ex
 def remove_layout(layout_path, submenu_uuids, action_uuids, dry_run=False):
     our_bases = {action_base(uuid) for uuid in action_uuids}
     our_submenus = set(submenu_uuids) | {SUBMENU_UUID}
-    layout_path = Path(layout_path)
+    layout_path = safe_path(layout_path)
     existing = load_json_file(layout_path, missing_ok=True)
     if existing is None:
         return f"missing {layout_path}"
@@ -214,6 +260,8 @@ def remove_layout(layout_path, submenu_uuids, action_uuids, dry_run=False):
 
 
 def verify_layout(layout_path, template_path, actions_dir=None):
+    layout_path = safe_path(layout_path)
+    template_path = safe_path(template_path)
     template = load_json_file(template_path, missing_ok=False)
     action_uuids, submenu_uuids = validate_template(template, actions_dir)
     existing = load_json_file(layout_path, missing_ok=False)
