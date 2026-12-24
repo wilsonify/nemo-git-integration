@@ -1,63 +1,55 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT_NAME="s01b-clone.sh"
-  SCRIPT_PATH="$SOURCE_DIR/s01-create/$SCRIPT_NAME"
-
-  cp "$SCRIPT_PATH" "$TEST_DIR/$SCRIPT_NAME"
-  chmod +x "$TEST_DIR/$SCRIPT_NAME"
-
-  export PATH="$TEST_DIR:$PATH"
-
-  # Create mock zenity with dynamic entry injection
-  cat > "$TEST_DIR/zenity" <<'EOF'
-#!/bin/bash
-if [[ "$*" == *"--entry"* ]]; then
-  echo "$ZENITY_MOCK_REPO_URL"
-  exit 0
-elif [[ "$*" == *"--info"* ]]; then
-  echo "[Zenity Info] $@" >&2
-  exit 0
-elif [[ "$*" == *"--error"* ]]; then
-  echo "[Zenity Error] $@" >&2
-  exit 1
-elif [[ "$*" == *"--warning"* ]]; then
-  echo "[Zenity Warning] $@" >&2
-  exit 0
-fi
-EOF
-  chmod +x "$TEST_DIR/zenity"
+  setup_sandbox "s01-create/s01b-clone.sh"
+  make_remote_repo "$TEST_DIR/source-repo"
+  mkdir -p "$TEST_DIR/clones"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
 @test "s01b-clone.sh clones a repository successfully" {
-  export ZENITY_MOCK_REPO_URL="https://github.com/wilsonify/nemo-git-integration.git"
-  echo "$TEST_DIR"
-  run "$TEST_DIR/$SCRIPT_NAME" "$TEST_DIR"
-
+  export ZENITY_ENTRY="$TEST_DIR/source-repo"
+  run "$SCRIPT_PATH" "$TEST_DIR/clones"
   [ "$status" -eq 0 ]
-  [ -d "$TEST_DIR/nemo-git-integration" ]
-  [ -d "$TEST_DIR/nemo-git-integration/.git" ]
+  [ -d "$TEST_DIR/clones/source-repo/.git" ]
+  grep -q "Clone Success" "$ZENITY_LOG"
 }
 
 @test "s01b-clone.sh shows error when no URL is entered" {
-  export ZENITY_MOCK_REPO_URL=""
-
-  run "$TEST_DIR/$SCRIPT_NAME" "$TEST_DIR"
-
+  export ZENITY_ENTRY=""
+  run "$SCRIPT_PATH" "$TEST_DIR/clones"
   [ "$status" -eq 1 ]
-  [ ! -d "$TEST_DIR/.git" ]
+  [ ! -d "$TEST_DIR/clones/.git" ]
+  grep -q "No URL Entered" "$ZENITY_LOG"
+}
+
+@test "s01b-clone.sh rejects an invalid URL format" {
+  export ZENITY_ENTRY="not a repository url"
+  run "$SCRIPT_PATH" "$TEST_DIR/clones"
+  [ "$status" -eq 1 ]
+  grep -q "Invalid URL" "$ZENITY_LOG"
 }
 
 @test "s01b-clone.sh handles clone failure" {
-  export ZENITY_MOCK_REPO_URL="https://invalid.url/fake/repo.git"
+  export ZENITY_ENTRY="$TEST_DIR/does-not-exist"
+  run "$SCRIPT_PATH" "$TEST_DIR/clones"
+  [ "$status" -ne 0 ]
+  grep -q "Clone Failed" "$ZENITY_LOG"
+}
 
-  run "$TEST_DIR/$SCRIPT_NAME" "$TEST_DIR"
+@test "s01b-clone.sh exits cleanly when the URL dialog is cancelled" {
+  export ZENITY_ENTRY_STATUS=1
+  run "$SCRIPT_PATH" "$TEST_DIR/clones"
+  [ "$status" -eq 0 ]
+}
 
-  [ "$status" -ne 0 ] # Git clone should fail
+@test "s01b-clone.sh shows Directory Error for an invalid destination" {
+  run "$SCRIPT_PATH" "/nonexistent/destination"
+  [ "$status" -ne 0 ]
+  grep -q "Directory Error" "$ZENITY_LOG"
 }
