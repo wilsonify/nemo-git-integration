@@ -6,17 +6,34 @@ nav_order: 1
 
 # Nemo Git Integration
 
-Integrate Git directly into the Nemo file explorer via context menus.
+Integrate Git directly into the Nemo file explorer with one tidy **Git** submenu.
 
 Perform common Git operations without opening a terminal or IDE.
 
-Tested primarily on Linux Mint Debian Edition.
+Tested primarily on Linux Mint Debian Edition. Grouped submenus need Nemo 6.2 or newer.
 
 ![right-click menu](Screenshot%20from%202025-10-14%2015-15-14.png)
 
 ## Get Started
 
-## Installation
+### Install for the current user (recommended, no root)
+
+```bash
+sudo apt install -y git zenity python3
+curl -fsSLO https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh
+less install.sh
+bash install.sh
+```
+
+Or the trusted one-liner:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh | bash
+```
+
+Then restart Nemo once: `nemo -q; nemo &`.
+
+From a source checkout:
 
 ```bash
 git clone https://github.com/wilsonify/nemo-git-integration.git
@@ -26,11 +43,13 @@ make install
 
 ## Features
 
-- Right-click git operations in Nemo
-- Git status columns in list view
-- Support for common git workflows
-- Security-hardened command execution
-- Performance optimized with caching
+- One top-level **Git** submenu with daily actions first
+- Context-aware visibility (repository, remote, upstream, saved undo state)
+- Safe destructive actions with full-path confirmations
+- Git status columns in list view (needs `nemo-python`)
+- Layout merge keeps your existing Nemo actions and layout entries
+- Install manifest, `--verify`, `--dry-run`, and timestamped layout backups
+- Managed uninstall that keeps `~/.cache/nemo` and other actions
 
 ## Documentation
 
@@ -46,9 +65,11 @@ make install
 
 - Linux Mint or Debian-based system
 - Cinnamon desktop environment
-- Nemo file manager
+- Nemo 6.2+ for grouped submenus (older Nemo shows a flat menu)
 - Git 2.0+
-- Python 3.6+
+- `zenity`
+- Python 3 (used by the layout helper)
+- `nemo-python` for the status columns (optional, installer warns if missing)
 
 ## License
 
