@@ -1,74 +1,72 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT_NAME="s01c-branch.sh"
-  SCRIPT_PATH="$SOURCE_DIR/s01-create/$SCRIPT_NAME"
-
-  cp "$SCRIPT_PATH" "$TEST_DIR/$SCRIPT_NAME"
-  chmod +x "$TEST_DIR/$SCRIPT_NAME"
-
-  export PATH="$TEST_DIR:$PATH"
-
-  # Create mock zenity
-  cat > "$TEST_DIR/zenity" <<'EOF'
-#!/bin/bash
-if [[ "$*" == *"--list"* ]]; then
-  echo "$ZENITY_BRANCH_SELECTION"
-  exit 0
-elif [[ "$*" == *"--entry"* ]]; then
-  echo "$ZENITY_NEW_BRANCH_NAME"
-  exit 0
-fi
-EOF
-  chmod +x "$TEST_DIR/zenity"
+  setup_sandbox "s01-create/s01c-branch.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
-  rm -rf ~/.cache/nemo_git_*
+  teardown_sandbox
 }
 
-@test "s01c-branch.sh creates a new branch" {
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init
-  touch file.txt
-  git add file.txt
-  git commit -m "initial"
+@test "s01c-branch.sh creates a new branch and saves state" {
+  export ZENITY_LIST="[New Branch]"
+  export ZENITY_ENTRY="feature/test-branch"
 
-  export ZENITY_BRANCH_SELECTION="[New Branch]"
-  export ZENITY_NEW_BRANCH_NAME="feature/test-branch"
-
-  run "$TEST_DIR/s01c-branch.sh" "$TEST_DIR"
-
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  BRANCH=$(git rev-parse --abbrev-ref HEAD)
-  [ "$BRANCH" = "feature/test-branch" ]
-
-  [ "$(cat ~/.cache/nemo_git_current_branch)" = "feature/test-branch" ]
-  [ "$(cat ~/.cache/nemo_git_prev_branch)" = "main" ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/test-branch" ]
+  [ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/test-branch" ]
+  [ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]
+  [ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "true" ]
+  grep -q "Branch Created" "$ZENITY_LOG"
 }
 
 @test "s01c-branch.sh switches to an existing branch" {
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init >/dev/null
-  touch file.txt
-  git add file.txt
-  git commit -m "initial" >/dev/null
-  git checkout -b feature/other >/dev/null
-  git checkout main >/dev/null
+  git -C "$REPO_DIR" checkout -q -b feature/other
+  git -C "$REPO_DIR" checkout -q main
+  export ZENITY_LIST="feature/other"
 
-  export ZENITY_BRANCH_SELECTION="feature/other"
-
-  run "$TEST_DIR/s01c-branch.sh" "$TEST_DIR"
-
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  BRANCH=$(git rev-parse --abbrev-ref HEAD)
-  [ "$BRANCH" = "feature/other" ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/other" ]
+  [ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/other" ]
+  [ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]
+  [ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "false" ]
+  grep -q "Branch Switched" "$ZENITY_LOG"
+}
 
-  [ "$(cat ~/.cache/nemo_git_current_branch)" = "feature/other" ]
-  [ "$(cat ~/.cache/nemo_git_prev_branch)" = "main" ]
+@test "s01c-branch.sh works from a repository subfolder" {
+  mkdir -p "$REPO_DIR/sub"
+  export ZENITY_LIST="[New Branch]"
+  export ZENITY_ENTRY="from-subfolder"
+
+  run "$SCRIPT_PATH" "$REPO_DIR/sub"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "from-subfolder" ]
+}
+
+@test "s01c-branch.sh exits cleanly when cancelled" {
+  export ZENITY_LIST_STATUS=1
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
+  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
+}
+
+@test "s01c-branch.sh reports a failure for an unknown branch" {
+  export ZENITY_LIST="no-such-branch"
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -ne 0 ]
+  grep -q "Git Branch Failed" "$ZENITY_LOG"
+}
+
+@test "s01c-branch.sh shows Not a Git Repository outside a repo" {
+  mkdir -p "$TEST_DIR/plain"
+  run "$SCRIPT_PATH" "$TEST_DIR/plain"
+  [ "$status" -ne 0 ]
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
