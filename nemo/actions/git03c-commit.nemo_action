@@ -1,6 +1,7 @@
 [Nemo Action]
-Name=Git Commit
-Comment=Commit file with a message
+Name=Commit…
+Comment=Stage the selected files and commit them with a message
 Exec=__HOME__/.local/share/nemo-git-integration/s03-update/s03c-commit.sh "%P" "%F"
 Selection=notnone
 Extensions=any
+Conditions=exec __HOME__/.local/share/nemo-git-integration/lib/check-context.sh repo %F;
