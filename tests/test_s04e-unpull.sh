@@ -1,52 +1,33 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SCRIPT="$TEST_DIR/s04e-unpull.sh"
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  cp "$SOURCE_DIR/s04-delete/s04e-unpull.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  cd "$TEST_DIR"
-  git init > /dev/null
-  echo "init content" > file.txt
-  git add file.txt
-  git commit -m "init" > /dev/null
-
-  export HOME="$TEST_DIR"
-  mkdir -p "$HOME/.cache"
-
-  # Zenity mock logs messages to file
-  export ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  export PATH="$TEST_DIR:$PATH"
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity] $@" >> "$ZENITY_LOG"
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
+  setup_sandbox "s04-delete/s04e-unpull.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
+  export HOME="$TEST_HOME"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
 @test "fails if target dir is inaccessible" {
-  NON_EXISTENT="$TEST_DIR/nonexistent"
-  run "$SCRIPT" "$NON_EXISTENT"
+  run "$SCRIPT_PATH" "$TEST_DIR/nonexistent"
   [ "$status" -eq 1 ]
   grep -q "Directory Error" "$ZENITY_LOG"
 }
 
 @test "fails if target is not a git repo" {
   mkdir -p "$TEST_DIR/not_a_git"
-  run "$SCRIPT" "$TEST_DIR/not_a_git"
+  run "$SCRIPT_PATH" "$TEST_DIR/not_a_git"
   [ "$status" -eq 1 ]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
 
 @test "fails if state directory missing" {
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 1 ]
   grep -q "State Missing" "$ZENITY_LOG"
 }
@@ -54,37 +35,92 @@ teardown() {
 @test "fails if pull HEAD state file missing" {
   mkdir -p "$HOME/.cache/nemo_git_pull_state"
   echo "true" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
-  # no head_before_pull file
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 1 ]
   grep -q "Missing saved HEAD commit hash" "$ZENITY_LOG"
 }
 
+@test "fails if saved HEAD hash is not a commit in this repo" {
+  mkdir -p "$HOME/.cache/nemo_git_pull_state"
+  echo "0000000000000000000000000000000000000000" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
+  echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 1 ]
+  grep -q "State Missing" "$ZENITY_LOG"
+}
+
 @test "exits cleanly if no pull to undo (HEAD matches)" {
   mkdir -p "$HOME/.cache/nemo_git_pull_state"
-  git rev-parse HEAD > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
+  git -C "$REPO_DIR" rev-parse HEAD > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
   echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
 
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
   grep -q "Nothing to Undo" "$ZENITY_LOG"
+  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
 }
 
 @test "successful reset without stash" {
   mkdir -p "$HOME/.cache/nemo_git_pull_state"
-  ORIGINAL_HEAD=$(git rev-parse HEAD)
+  ORIGINAL_HEAD=$(git -C "$REPO_DIR" rev-parse HEAD)
   echo "$ORIGINAL_HEAD" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
   echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
 
-  # Make a new commit to simulate pull changed HEAD
-  echo "change" > file.txt
-  git add file.txt
-  git commit -m "change" > /dev/null
+  echo "change" >> "$REPO_DIR/file.txt"
+  git -C "$REPO_DIR" add file.txt
+  git -C "$REPO_DIR" commit -q -m "change"
 
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  # Check that HEAD reset to original
-  run git rev-parse HEAD
-  [ "$output" = "$ORIGINAL_HEAD" ]
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
+  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
   grep -q "Unpull Success" "$ZENITY_LOG"
+}
+
+@test "successful reset from a repository subfolder" {
+  mkdir -p "$HOME/.cache/nemo_git_pull_state" "$REPO_DIR/sub"
+  ORIGINAL_HEAD=$(git -C "$REPO_DIR" rev-parse HEAD)
+  echo "$ORIGINAL_HEAD" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
+  echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
+  echo "change" >> "$REPO_DIR/file.txt"
+  git -C "$REPO_DIR" commit -q -am "change"
+
+  run "$SCRIPT_PATH" "$REPO_DIR/sub"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
+}
+
+@test "restores stashed changes after reset" {
+  mkdir -p "$HOME/.cache/nemo_git_pull_state"
+  ORIGINAL_HEAD=$(git -C "$REPO_DIR" rev-parse HEAD)
+  echo "$ORIGINAL_HEAD" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
+  echo "true" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
+  echo "stashed change" >> "$REPO_DIR/file.txt"
+  git -C "$REPO_DIR" stash push -q -u
+  echo "pulled change" > "$REPO_DIR/pulled.txt"
+  git -C "$REPO_DIR" add pulled.txt
+  git -C "$REPO_DIR" commit -q -m "pulled"
+
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
+  grep -q "stashed change" "$REPO_DIR/file.txt"
+  [ ! -f "$REPO_DIR/pulled.txt" ]
+  grep -q "Unpull Success" "$ZENITY_LOG"
+}
+
+@test "cancels when user declines confirmation" {
+  mkdir -p "$HOME/.cache/nemo_git_pull_state"
+  ORIGINAL_HEAD=$(git -C "$REPO_DIR" rev-parse HEAD)
+  echo "$ORIGINAL_HEAD" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
+  echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
+  echo "change" >> "$REPO_DIR/file.txt"
+  git -C "$REPO_DIR" commit -q -am "change"
+  NEW_HEAD=$(git -C "$REPO_DIR" rev-parse HEAD)
+  export ZENITY_QUESTION_STATUS=1
+
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$NEW_HEAD" ]
+  [ -d "$HOME/.cache/nemo_git_pull_state" ]
 }
