@@ -37,18 +37,18 @@ if ! BRANCH_NAME=$(zenity --list --editable \
   exit 0
 fi
 BRANCH_NAME="${BRANCH_NAME//$'\r'/}"
-[ -n "$BRANCH_NAME" ] || exit 0
+[[ -n "$BRANCH_NAME" ]] || exit 0
 
-if [ "$BRANCH_NAME" = "[New Branch]" ]; then
+if [[ "$BRANCH_NAME" = "[New Branch]" ]]; then
   if ! BRANCH_NAME=$(fb_entry "Git Create Branch" "Enter the new branch name"); then
     exit 0
   fi
   BRANCH_NAME="${BRANCH_NAME//$'\r'/}"
-  [ -n "$BRANCH_NAME" ] || exit 0
+  [[ -n "$BRANCH_NAME" ]] || exit 0
   OUTPUT=$(git -C "$REPO_ROOT" checkout -b "$BRANCH_NAME" 2>&1)
   STATUS=$?
   CREATED="true"
-  if [ "$STATUS" -ne 0 ]; then
+  if [[ "$STATUS" -ne 0 ]]; then
     fb_error "Git Branch Failed" "Could not create branch '$BRANCH_NAME':\n\n$OUTPUT"
     exit "$STATUS"
   fi
@@ -58,7 +58,7 @@ else
   OUTPUT=$(git -C "$REPO_ROOT" checkout "$BRANCH_NAME" 2>&1)
   STATUS=$?
   CREATED="false"
-  if [ "$STATUS" -ne 0 ]; then
+  if [[ "$STATUS" -ne 0 ]]; then
     fb_error "Git Branch Failed" "Could not switch to branch '$BRANCH_NAME':\n\n$OUTPUT"
     exit "$STATUS"
   fi
