@@ -1,42 +1,73 @@
 #!/bin/bash
-# Create a new git branch or switch to an existing one
+set -u
 
-# Navigate to the given directory
-cd "$1"
-PREV_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Get the branch name
-BRANCH_NAME=$(
-    # List all local and remote branches. remove unwanted characters and lines via sed.
-    # Create a drop-down list with an editable text entry.
-    # Prompt for a new branch name
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
 
-    (git branch -a | \
-    sed -e "s/^..//" -e "s/remotes.origin.//" -e "s/*//" -e "/HEAD detached/d" | \
-    sort -u && echo "[New Branch]"\
-    ) | \
-    zenity --list --editable \
-    --text "Select an existing branch or type a new branch name:" \
-    --title "Git Create/Switch Branch" \
-    --column "Branches"
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
+  exit 1
+fi
+cd "$REPO_ROOT" || {
+  fb_error "Directory Error" "Cannot access directory:\n$REPO_ROOT"
+  exit 1
+}
+
+PREV_BRANCH=$(git_context_branch "$REPO_ROOT") || PREV_BRANCH="HEAD"
+
+mapfile -t BRANCHES < <(
+  {
+    git -C "$REPO_ROOT" -c color.ui=false branch -a 2>/dev/null \
+      | sed -e 's/^..//' -e 's|^remotes/origin/||' -e '/^HEAD detached/d' \
+      | sort -u
+    echo "[New Branch]"
+  } | awk '!seen[$0]++'
 )
 
-# Check if the branch name is provided
+if ! BRANCH_NAME=$(zenity --list --editable \
+  --title="Git Create/Switch Branch" \
+  --text="Select an existing branch or type a new branch name:" \
+  --column "Branches" "${BRANCHES[@]}"); then
+  exit 0
+fi
+BRANCH_NAME="${BRANCH_NAME//$'\r'/}"
+[ -n "$BRANCH_NAME" ] || exit 0
 
-if [ -n "$BRANCH_NAME" ]; then
-    # If the user chose to create a new branch
-    if [ "$BRANCH_NAME" = "[New Branch]" ]; then
-        BRANCH_NAME=$(zenity --entry --text "Enter the new branch name" --title "Git Create Branch")
-        git checkout -b "$BRANCH_NAME"
-        echo "$PREV_BRANCH" > ~/.cache/nemo_git_prev_branch
-        echo "$BRANCH_NAME" > ~/.cache/nemo_git_current_branch
-
-    else
-      git checkout "$BRANCH_NAME"
-      echo "$PREV_BRANCH" > ~/.cache/nemo_git_prev_branch
-      echo "$BRANCH_NAME" > ~/.cache/nemo_git_current_branch
-    fi
-
-
+if [ "$BRANCH_NAME" = "[New Branch]" ]; then
+  if ! BRANCH_NAME=$(fb_entry "Git Create Branch" "Enter the new branch name"); then
+    exit 0
+  fi
+  BRANCH_NAME="${BRANCH_NAME//$'\r'/}"
+  [ -n "$BRANCH_NAME" ] || exit 0
+  OUTPUT=$(git -C "$REPO_ROOT" checkout -b "$BRANCH_NAME" 2>&1)
+  STATUS=$?
+  CREATED="true"
+  if [ "$STATUS" -ne 0 ]; then
+    fb_error "Git Branch Failed" "Could not create branch '$BRANCH_NAME':\n\n$OUTPUT"
+    exit "$STATUS"
+  fi
+  SUCCESS_TITLE="Branch Created"
+  SUCCESS_TEXT="Repository: $REPO_ROOT\nCreated and switched to branch '$BRANCH_NAME'.\nPrevious branch: $PREV_BRANCH"
+else
+  OUTPUT=$(git -C "$REPO_ROOT" checkout "$BRANCH_NAME" 2>&1)
+  STATUS=$?
+  CREATED="false"
+  if [ "$STATUS" -ne 0 ]; then
+    fb_error "Git Branch Failed" "Could not switch to branch '$BRANCH_NAME':\n\n$OUTPUT"
+    exit "$STATUS"
+  fi
+  SUCCESS_TITLE="Branch Switched"
+  SUCCESS_TEXT="Repository: $REPO_ROOT\nSwitched to branch '$BRANCH_NAME'.\nPrevious branch: $PREV_BRANCH"
 fi
 
+mkdir -p "$HOME/.cache"
+printf '%s\n' "$PREV_BRANCH" > "$HOME/.cache/nemo_git_prev_branch"
+printf '%s\n' "$BRANCH_NAME" > "$HOME/.cache/nemo_git_current_branch"
+printf '%s\n' "$CREATED" > "$HOME/.cache/nemo_git_branch_created"
+fb_info "$SUCCESS_TITLE" "$SUCCESS_TEXT"
