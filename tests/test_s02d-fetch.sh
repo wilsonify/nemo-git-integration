@@ -16,21 +16,21 @@ teardown() {
 
 @test "fetches from the only remote automatically" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Fetch Complete" "$ZENITY_LOG"
 }
 
 @test "fetches from a repository subfolder" {
   mkdir -p "$REPO_DIR/sub"
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Fetch Complete" "$ZENITY_LOG"
 }
 
 @test "fails when there is no remote" {
   git init -q "$TEST_DIR/no-remote"
   run "$SCRIPT_PATH" "$TEST_DIR/no-remote"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "No Remotes" "$ZENITY_LOG"
 }
 
@@ -39,7 +39,7 @@ teardown() {
   export ZENITY_LIST="origin"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q -- "--list" "$ZENITY_LOG"
   grep -q "Fetch Complete" "$ZENITY_LOG"
 }
@@ -49,20 +49,20 @@ teardown() {
   export ZENITY_LIST_STATUS=1
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Cancelled" "$ZENITY_LOG"
 }
 
 @test "reports the real git error when fetch fails" {
   rm -rf "$TEST_DIR/remote.git"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Git Fetch Error" "$ZENITY_LOG"
 }
 
 @test "reports Not a Git Repository outside a repo" {
   mkdir "$TEST_DIR/plain"
   run "$SCRIPT_PATH" "$TEST_DIR/plain"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
