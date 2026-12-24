@@ -21,7 +21,7 @@ LOG_OUTPUT=$(git -C "$REPO_ROOT" log \
   --oneline \
   --simplify-by-decoration 2>&1)
 STATUS=$?
-if [ "$STATUS" -ne 0 ]; then
+if [[ "$STATUS" -ne 0 ]]; then
   fb_error "Git Error" "git log failed:\n$LOG_OUTPUT"
   exit "$STATUS"
 fi
