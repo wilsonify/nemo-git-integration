@@ -15,8 +15,8 @@ teardown() {
 
 @test "restores modified tracked files" {
   run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO_DIR/file.txt")" = "initial" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(cat "$REPO_DIR/file.txt")" = "initial" ]]
   grep -q -- "--question" "$ZENITY_LOG"
   grep -q "Restore Complete" "$ZENITY_LOG"
 }
@@ -29,8 +29,8 @@ teardown() {
   echo "sub edited" > "$REPO_DIR/sub/nested.txt"
 
   run "$SCRIPT_PATH" "$REPO_DIR/sub" "nested.txt"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO_DIR/sub/nested.txt")" = "sub original" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(cat "$REPO_DIR/sub/nested.txt")" = "sub original" ]]
 }
 
 @test "restores a file with spaces and Unicode in its name" {
@@ -40,26 +40,26 @@ teardown() {
   echo "changed" > "$REPO_DIR/my file & café.txt"
 
   run "$SCRIPT_PATH" "$REPO_DIR" "my file & café.txt"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO_DIR/my file & café.txt")" = "orig" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(cat "$REPO_DIR/my file & café.txt")" = "orig" ]]
 }
 
 @test "shows zenity error if target directory is missing" {
   run "$SCRIPT_PATH" "/nonexistent/dir" "file.txt"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Directory Error" "$ZENITY_LOG"
 }
 
 @test "shows error if directory is not a git repo" {
   mkdir "$TEST_DIR/notagit"
   run "$SCRIPT_PATH" "$TEST_DIR/notagit" "file.txt"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
 
 @test "shows error if no files selected" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "No Files Selected" "$ZENITY_LOG"
 }
 
@@ -67,14 +67,14 @@ teardown() {
   export ZENITY_QUESTION_STATUS=1
   echo "changed again" > "$REPO_DIR/file.txt"
   run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$REPO_DIR/file.txt")" = "changed again" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(cat "$REPO_DIR/file.txt")" = "changed again" ]]
   grep -q "Reset Cancelled" "$ZENITY_LOG"
 }
 
 @test "reports an error for an untracked file that cannot be restored" {
   echo "new" > "$REPO_DIR/untracked.txt"
   run "$SCRIPT_PATH" "$REPO_DIR" "untracked.txt"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Restore Incomplete" "$ZENITY_LOG"
 }
