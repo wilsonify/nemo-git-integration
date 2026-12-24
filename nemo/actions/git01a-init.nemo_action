@@ -1,6 +1,7 @@
 [Nemo Action]
-Name=Git Initialize
-Comment=create .git/ in current directory
-Exec=__HOME__/.local/share/nemo-git-integration/s01-create/s01a-init.sh "%P"
+Name=Initialize Repository…
+Comment=Create a new Git repository in this folder
+Exec=__HOME__/.local/share/nemo-git-integration/s01-create/s01a-init.sh "%F"
 Selection=any
 Extensions=dir
+Conditions=exec __HOME__/.local/share/nemo-git-integration/lib/check-context.sh not-repo %F;
