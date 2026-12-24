@@ -1,53 +1,69 @@
 #!/bin/bash
-# The inverse of a push.
-# Force the remote branch to a previous state (git push --force).
-# We can use HEAD~1 to remove the last pushed commit (or more).
-# Must confirm with the user, as this is destructive.
-# Optionally allow selection of how far to rewind (e.g., last 1 or 2 commits).
-# Warning:
-# This will rewrite history on the remote. It’s only safe:
+set -u
 
-TARGET_DIR="$1"
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
+
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
+
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
+  exit 1
+fi
+cd "$REPO_ROOT" || {
+  fb_error "Directory Error" "Cannot access directory:\n$REPO_ROOT"
   exit 1
 }
 
-# Validate Git repo
-if [ ! -d .git ]; then
-  zenity --error --title="Not a Git Repository" --text="This is not a Git repository."
+if git_context_is_detached "$REPO_ROOT"; then
+  fb_error "Detached HEAD" "HEAD is detached. Check out a branch before undoing a push."
+  exit 1
+fi
+BRANCH=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ]; then
+  fb_error "Detached HEAD" "HEAD is detached. Check out a branch before undoing a push."
   exit 1
 fi
 
-# Get current branch
-BRANCH=$(git rev-parse --abbrev-ref HEAD)
-
-# Check if branch has upstream
-UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null)
-if [ -z "$UPSTREAM" ]; then
-  zenity --error --title="No Upstream" --text="Branch '$BRANCH' has no upstream to unpush from."
+if ! UPSTREAM=$(git_context_upstream "$REPO_ROOT"); then
+  fb_error "No Upstream" "Branch '$BRANCH' has no upstream to unpush from."
   exit 1
 fi
 
-# Ask how many commits to rewind
-NUM_COMMITS=$(zenity --entry --title="Undo Git Push" \
-  --text="How many commits do you want to unpush from the remote?\nThis will *safely* rewrite history on the remote." \
-  --entry-text="1")
-
-# Validate input
-if ! [[ "$NUM_COMMITS" =~ ^[0-9]+$ ]]; then
-  zenity --error --title="Invalid Input" --text="Please enter a valid number of commits."
+REMOTE="${UPSTREAM%%/*}"
+REMOTE_BRANCH="${UPSTREAM#*/}"
+if [ -z "$REMOTE" ] || [ -z "$REMOTE_BRANCH" ]; then
+  fb_error "No Upstream" "Could not read the upstream remote for branch '$BRANCH'."
   exit 1
 fi
 
-# Confirm user intent
-zenity --question --title="Confirm Unpush" \
-  --text="This will remove the last $NUM_COMMITS commit(s) from remote '$UPSTREAM' using --force-with-lease.\nProceed?" || exit 0
+if ! NUM_COMMITS=$(fb_entry "Undo Git Push" "How many commits do you want to unpush from '$UPSTREAM'?\nThis rewrites history on the remote with --force-with-lease." "1"); then
+  exit 0
+fi
+NUM_COMMITS="${NUM_COMMITS//$'\r'/}"
+if [[ ! "$NUM_COMMITS" =~ ^[1-9][0-9]*$ ]]; then
+  fb_error "Invalid Input" "Please enter a valid number of commits (1 or more)."
+  exit 1
+fi
 
-# Perform safe force push
-if git push --force-with-lease origin HEAD~"$NUM_COMMITS":refs/heads/"$BRANCH"; then
-  zenity --info --title="Unpush Successful" --text="Last $NUM_COMMITS commit(s) removed from remote '$UPSTREAM'."
+if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "HEAD~${NUM_COMMITS}^{commit}" >/dev/null; then
+  fb_error "Invalid Input" "This repository does not have $NUM_COMMITS commit(s) before HEAD."
+  exit 1
+fi
+
+if ! fb_question "Confirm Unpush" "Repository: $REPO_ROOT\n\nThis will remove the last $NUM_COMMITS commit(s) from remote branch '$UPSTREAM' using --force-with-lease.\n\nProceed?"; then
+  exit 0
+fi
+
+OUTPUT=$(git -C "$REPO_ROOT" push --force-with-lease "$REMOTE" "HEAD~${NUM_COMMITS}:refs/heads/${REMOTE_BRANCH}" 2>&1)
+STATUS=$?
+if [ "$STATUS" -eq 0 ]; then
+  fb_info "Unpush Successful" "Last $NUM_COMMITS commit(s) removed from remote '$UPSTREAM'."
 else
-  zenity --error --title="Unpush Failed" --text="Unpush failed. The remote may have moved. Try again after fetching."
-  exit 1
+  fb_error "Unpush Failed" "Unpush to '$UPSTREAM' failed:\n\n$OUTPUT\n\nThe remote may have moved. Fetch and try again."
+  exit "$STATUS"
 fi
