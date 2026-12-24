@@ -1,50 +1,71 @@
 #!/bin/bash
+set -u
 
-TARGET_DIR="$1"
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
+
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
+
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
+  exit 1
+fi
+cd "$REPO_ROOT" || {
+  fb_error "Directory Error" "Cannot access directory:\n$REPO_ROOT"
   exit 1
 }
 
-# Ensure this is a git repo
-if [ ! -d .git ]; then
-  zenity --error --title="Not a Git Repository" --text="This directory is not a Git repository."
+if git_context_is_detached "$REPO_ROOT"; then
+  fb_error "Detached HEAD" "HEAD is detached. Check out a branch before pushing."
+  exit 1
+fi
+CURRENT_BRANCH=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)
+if [ -z "$CURRENT_BRANCH" ] || [ "$CURRENT_BRANCH" = "HEAD" ]; then
+  fb_error "Detached HEAD" "HEAD is detached. Check out a branch before pushing."
   exit 1
 fi
 
-# Get the current branch
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+UPSTREAM_SET=$(git_context_upstream "$REPO_ROOT" || true)
 
-# Check if upstream is set
-UPSTREAM_SET=$(git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null)
-
-# If upstream is not set, ask for remote
 if [ -z "$UPSTREAM_SET" ]; then
-  REMOTE=$(git remote)
-  if [ -z "$REMOTE" ]; then
-    zenity --error --title="No Remote" --text="No remote configured. Please add a remote before pushing."
+  mapfile -t REMOTES < <(git_context_remotes "$REPO_ROOT")
+  if [ "${#REMOTES[@]}" -eq 0 ]; then
+    fb_error "No Remote" "No remote configured. Please add a remote before pushing."
     exit 1
   fi
+  if [ "${#REMOTES[@]}" -eq 1 ]; then
+    REMOTE="${REMOTES[0]}"
+  else
+    if ! REMOTE=$(fb_list "Select Remote" "Choose the remote to push to:" "Remote" "${REMOTES[@]}"); then
+      exit 0
+    fi
+    [ -n "$REMOTE" ] || exit 0
+  fi
 
-  # Ask user to confirm setting upstream
-  zenity --question --title="Set Upstream?" \
-    --text="Upstream is not set for branch '$CURRENT_BRANCH'.\nDo you want to set it and push?"
-  if [ $? -ne 0 ]; then
-    zenity --info --title="Push Cancelled" --text="Push was cancelled."
+  if ! fb_question "Set Upstream?" "Upstream is not set for branch '$CURRENT_BRANCH'.\nDo you want to push to '$REMOTE' and set the upstream?"; then
+    fb_info "Push Cancelled" "Push was cancelled."
     exit 0
   fi
 
-  if git push --set-upstream "$REMOTE" "$CURRENT_BRANCH"; then
-    zenity --info --title="Push Successful" --text="Branch '$CURRENT_BRANCH' pushed and upstream set."
+  OUTPUT=$(git -C "$REPO_ROOT" push --set-upstream "$REMOTE" "$CURRENT_BRANCH" 2>&1)
+  STATUS=$?
+  if [ "$STATUS" -eq 0 ]; then
+    fb_info "Push Successful" "Repository: $REPO_ROOT\nBranch '$CURRENT_BRANCH' pushed to '$REMOTE' and upstream set."
   else
-    zenity --error --title="Push Failed" --text="Failed to push and set upstream."
-    exit 1
+    fb_error "Push Failed" "Failed to push branch '$CURRENT_BRANCH' to '$REMOTE':\n\n$OUTPUT"
+    exit "$STATUS"
   fi
 else
-  if git push; then
-    zenity --info --title="Push Successful" --text="Changes pushed to '$UPSTREAM_SET'."
+  OUTPUT=$(git -C "$REPO_ROOT" push 2>&1)
+  STATUS=$?
+  if [ "$STATUS" -eq 0 ]; then
+    fb_info "Push Successful" "Repository: $REPO_ROOT\nBranch '$CURRENT_BRANCH' pushed to '$UPSTREAM_SET'."
   else
-    zenity --error --title="Push Failed" --text="Failed to push to '$UPSTREAM_SET'."
-    exit 1
+    fb_error "Push Failed" "Failed to push '$CURRENT_BRANCH' to '$UPSTREAM_SET':\n\n$OUTPUT"
+    exit "$STATUS"
   fi
 fi
