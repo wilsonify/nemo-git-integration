@@ -116,6 +116,6 @@ PY
 
 @test "shared library files exist" {
   for lib in git-context.sh git-feedback.sh git-validation.sh check-context.sh actions_tree.py; do
-    [ -f "$BATS_TEST_DIRNAME/../nemo-git-integration/lib/$lib" ]
+    [[ -f "$BATS_TEST_DIRNAME/../nemo-git-integration/lib/$lib" ]]
   done
 }
