@@ -31,7 +31,7 @@ fb_question() {
 
 fb_entry() {
   local title="${1:-}" text="${2:-}" default="${3:-}"
-  if [ -n "$default" ]; then
+  if [[ -n "$default" ]]; then
     zenity --entry --title="$title" --text="$text" --entry-text="$default"
   else
     zenity --entry --title="$title" --text="$text"
