@@ -31,7 +31,7 @@ LEGACY_ICONS=(
 )
 
 HOME_DIR="${HOME:-}"
-if [ -z "$HOME_DIR" ]; then
+if [[ -z "$HOME_DIR" ]]; then
   echo "[ERROR] HOME is not set." >&2
   exit 1
 fi
@@ -49,7 +49,7 @@ LOCK_DIR="$HOME_DIR/.cache/nemo-git-integration.lock"
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 SCRIPT_DIR=""
-if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
+if [[ -n "$SCRIPT_PATH" ]] && [[ -f "$SCRIPT_PATH" ]]; then
   SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 fi
 
@@ -70,10 +70,10 @@ warn() { echo "[WARN] $*" >&2; }
 error() { echo "[ERROR] $*" >&2; exit 1; }
 
 cleanup() {
-  if [ "$LOCK_HELD" -eq 1 ]; then
+  if [[ "$LOCK_HELD" -eq 1 ]]; then
     rmdir "$LOCK_DIR" 2>/dev/null || true
   fi
-  if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+  if [[ -n "$TMP_DIR" ]] && [[ -d "$TMP_DIR" ]]; then
     rm -rf -- "$TMP_DIR"
   fi
 }
@@ -117,10 +117,10 @@ acquire_lock() {
 
 source_ready() {
   local dir="${1:-}"
-  [ -n "$dir" ] && [ -f "$dir/nemo/actions-tree.json" ] \
-    && [ -d "$dir/nemo-git-integration/lib" ] \
-    && [ -d "$dir/nemo/actions" ] \
-    && [ -f "$dir/nemo-python/extensions/nemo_git_status.py" ]
+  [[ -n "$dir" ]] && [[ -f "$dir/nemo/actions-tree.json" ]] \
+    && [[ -d "$dir/nemo-git-integration/lib" ]] \
+    && [[ -d "$dir/nemo/actions" ]] \
+    && [[ -f "$dir/nemo-python/extensions/nemo_git_status.py" ]]
 }
 
 download_url() {
@@ -148,16 +148,16 @@ resolve_source() {
   mkdir -p "$extract"
   local archive="" asset="" base expected actual
 
-  if [ "$REF" != "$DEFAULT_REF" ]; then
+  if [[ "$REF" != "$DEFAULT_REF" ]]; then
     asset="nemo-git-integration-${REF}-src.tar.gz"
     base="https://github.com/${REPO_SLUG}/releases/download/${REF}"
     log "Downloading release source archive for $REF..."
     download_url "$base/$asset" "$TMP_DIR/$asset" || error "Could not download $base/$asset"
     download_url "$base/SHA256SUMS" "$TMP_DIR/SHA256SUMS" || error "Could not download SHA256SUMS for $REF"
     expected=$(awk -v f="$asset" '$2==f || $2=="*"f {print $1; exit}' "$TMP_DIR/SHA256SUMS")
-    [ -n "$expected" ] || error "SHA256SUMS does not list $asset"
+    [[ -n "$expected" ]] || error "SHA256SUMS does not list $asset"
     actual=$(sha256sum "$TMP_DIR/$asset" | awk '{print $1}')
-    [ "$expected" = "$actual" ] || error "Checksum mismatch for $asset. Installation stopped."
+    [[ "$expected" = "$actual" ]] || error "Checksum mismatch for $asset. Installation stopped."
     log "Checksum verified for $asset."
     archive="$TMP_DIR/$asset"
   else
@@ -165,9 +165,9 @@ resolve_source() {
     log "Downloading source archive for branch '$REF'..."
     download_url "https://codeload.github.com/${REPO_SLUG}/tar.gz/refs/heads/${REF}" "$archive" \
       || error "Could not download the source archive."
-    if [ -n "$SHA256" ]; then
+    if [[ -n "$SHA256" ]]; then
       actual=$(sha256sum "$archive" | awk '{print $1}')
-      [ "$SHA256" = "$actual" ] || error "Checksum mismatch for the downloaded archive. Installation stopped."
+      [[ "$SHA256" = "$actual" ]] || error "Checksum mismatch for the downloaded archive. Installation stopped."
       log "Checksum verified."
     else
       warn "No checksum was provided for branch '$REF'. Use --ref <release-tag> or --sha256 <hash> to verify."
@@ -185,7 +185,7 @@ resolve_source() {
 
   local dir
   for dir in "$extract"/*/; do
-    if [ -d "$dir" ]; then
+    if [[ -d "$dir" ]]; then
       SOURCE_DIR="${dir%/}"
       break
     fi
@@ -195,24 +195,24 @@ resolve_source() {
 
 read_version() {
   local version=""
-  if [ -n "${1:-}" ] && [ -f "$1/debian/changelog" ]; then
+  if [[ -n "${1:-}" ]] && [[ -f "$1/debian/changelog" ]]; then
     version=$(head -n 1 "$1/debian/changelog" | sed -n 's/.*(\([^)]*\)).*/\1/p')
   fi
-  [ -n "$version" ] || version="unknown"
+  [[ -n "$version" ]] || version="unknown"
   printf '%s\n' "$version"
 }
 
 check_nemo_version() {
   local version major minor
   version=$(nemo --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1) || true
-  if [ -z "$version" ]; then
+  if [[ -z "$version" ]]; then
     warn "Could not read the Nemo version. Grouped submenus need Nemo 6.2 or newer."
     return 0
   fi
   major="${version%%.*}"
   minor="${version#*.}"
   minor="${minor%%.*}"
-  if [ "$major" -lt 6 ] || { [ "$major" -eq 6 ] && [ "$minor" -lt 2 ]; }; then
+  if [[ "$major" -lt 6 ]] || { [[ "$major" -eq 6 ]] && [[ "$minor" -lt 2 ]]; }; then
     warn "Nemo $version detected. Grouped submenus need Nemo 6.2 or newer; actions stay in a flat menu."
   fi
 }
@@ -237,7 +237,7 @@ check_commands() {
       missing+=("$cmd")
     fi
   done
-  if [ "${#missing[@]}" -gt 0 ]; then
+  if [[ "${#missing[@]}" -gt 0 ]]; then
     echo "[ERROR] Missing required commands: ${missing[*]}" >&2
     echo "Install them with: sudo apt install -y ${missing[*]}" >&2
     exit 1
@@ -256,11 +256,11 @@ check_commands() {
 }
 
 is_our_legacy_layout() {
-  [ -f "${1:-}" ] && grep -Eq 'git01a-init@untracked|git02a-status@untracked|nemo-git-integration-git' "$1" 2>/dev/null
+  [[ -f "${1:-}" ]] && grep -Eq 'git01a-init@untracked|git02a-status@untracked|nemo-git-integration-git' "$1" 2>/dev/null
 }
 
 restart_nemo() {
-  if [ -z "${DISPLAY:-}" ]; then
+  if [[ -z "${DISPLAY:-}" ]]; then
     warn "No graphical session detected; restart Nemo yourself to load the extension."
     return 0
   fi
@@ -279,7 +279,7 @@ install_files() {
   local source="$SOURCE_DIR" version preflight
   version=$(read_version "$source")
   local old_manifest_actions=()
-  if [ -f "$MANIFEST_FILE" ]; then
+  if [[ -f "$MANIFEST_FILE" ]]; then
     local line
     while IFS= read -r line; do
       case "$line" in
@@ -295,7 +295,7 @@ install_files() {
     extra_args+=(--extra-action-uuid "$(basename "$old")")
   done
   local extra_uuid_args=()
-  if [ "${#extra_args[@]}" -gt 0 ]; then
+  if [[ "${#extra_args[@]}" -gt 0 ]]; then
     extra_uuid_args=("${extra_args[@]}")
   fi
 
@@ -308,16 +308,16 @@ install_files() {
     error "Cannot update $LAYOUT_FILE. No files were changed."
   fi
 
-  if [ "$DRY_RUN" -eq 1 ]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "[dry-run] Nemo Git Integration $version"
     echo "[dry-run] Would install scripts to $SCRIPTS_DIR"
     echo "[dry-run] Would install ${#KNOWN_ACTIONS[@]} actions to $ACTIONS_DIR"
     echo "[dry-run] Would install extension to $EXT_FILE"
     echo "[dry-run] Layout: $preflight"
-    if [[ "$preflight" == would-update* ]] && [ -f "$LAYOUT_FILE" ]; then
+    if [[ "$preflight" == would-update* ]] && [[ -f "$LAYOUT_FILE" ]]; then
       echo "[dry-run] Would back up existing layout before updating it"
     fi
-    if [ -d "$LEGACY_SCRIPTS_DIR" ]; then
+    if [[ -d "$LEGACY_SCRIPTS_DIR" ]]; then
       echo "[dry-run] Would remove legacy scripts: $LEGACY_SCRIPTS_DIR"
     fi
     if is_our_legacy_layout "$LEGACY_LAYOUT"; then
@@ -325,12 +325,12 @@ install_files() {
     fi
     local icon
     for icon in "${LEGACY_ICONS[@]}"; do
-      if [ -f "$HOME_DIR/.local/share/icons/$icon" ]; then
+      if [[ -f "$HOME_DIR/.local/share/icons/$icon" ]]; then
         echo "[dry-run] Would remove legacy icon: $HOME_DIR/.local/share/icons/$icon"
       fi
     done
     for old in "${old_manifest_actions[@]}"; do
-      if [ -f "$old" ] && [ ! -f "$source/nemo/actions/$(basename "$old")" ]; then
+      if [[ -f "$old" ]] && [[ ! -f "$source/nemo/actions/$(basename "$old")" ]]; then
         echo "[dry-run] Would remove stale action: $old"
       fi
     done
@@ -341,11 +341,11 @@ install_files() {
   acquire_lock
 
   # Migration from the old user install.
-  if [ -d "$LEGACY_SCRIPTS_DIR" ]; then
+  if [[ -d "$LEGACY_SCRIPTS_DIR" ]]; then
     rm -rf -- "$LEGACY_SCRIPTS_DIR" || error "Could not remove legacy scripts folder: $LEGACY_SCRIPTS_DIR"
     CHANGES+=("removed legacy scripts folder")
   fi
-  if [ -f "$LEGACY_LAYOUT" ]; then
+  if [[ -f "$LEGACY_LAYOUT" ]]; then
     if is_our_legacy_layout "$LEGACY_LAYOUT"; then
       rm -f -- "$LEGACY_LAYOUT" || error "Could not remove legacy layout file: $LEGACY_LAYOUT"
       CHANGES+=("removed legacy layout file")
@@ -355,14 +355,14 @@ install_files() {
   fi
   local icon
   for icon in "${LEGACY_ICONS[@]}"; do
-    if [ -f "$HOME_DIR/.local/share/icons/$icon" ]; then
+    if [[ -f "$HOME_DIR/.local/share/icons/$icon" ]]; then
       rm -f -- "$HOME_DIR/.local/share/icons/$icon" || error "Could not remove legacy icon: $HOME_DIR/.local/share/icons/$icon"
     fi
   done
 
   # Remove action files from a previous manifest that are no longer shipped.
   for old in "${old_manifest_actions[@]}"; do
-    if [ -f "$old" ] && [ ! -f "$source/nemo/actions/$(basename "$old")" ]; then
+    if [[ -f "$old" ]] && [[ ! -f "$source/nemo/actions/$(basename "$old")" ]]; then
       rm -f -- "$old" || error "Could not remove stale action: $old"
     fi
   done
@@ -416,7 +416,7 @@ install_files() {
     echo "template=$SCRIPTS_DIR/actions-tree.json"
     echo "file=$EXT_FILE"
     for action_name in "${KNOWN_ACTIONS[@]}"; do
-      if [ -f "$ACTIONS_DIR/$action_name" ]; then
+      if [[ -f "$ACTIONS_DIR/$action_name" ]]; then
         echo "action=$ACTIONS_DIR/$action_name"
       fi
     done
@@ -440,7 +440,7 @@ install_files() {
     echo "  - $change"
   done
   echo "[INFO] Right-click a folder, file, or empty space in Nemo and open the Git submenu."
-  if [ "$DO_RESTART" -eq 1 ]; then
+  if [[ "$DO_RESTART" -eq 1 ]]; then
     restart_nemo
   else
     echo "[INFO] Restart Nemo once to load the Git Status columns: nemo -q; nemo &"
@@ -453,14 +453,14 @@ verify_install() {
     echo "[FAIL] python3 is required for --verify." >&2
     return 1
   fi
-  if [ ! -f "$MANIFEST_FILE" ]; then
+  if [[ ! -f "$MANIFEST_FILE" ]]; then
     echo "[FAIL] Manifest not found: $MANIFEST_FILE" >&2
     echo "[FAIL] Nemo Git Integration is not installed for this user."
     return 1
   fi
   version_line=$(grep -m1 '^version=' "$MANIFEST_FILE" 2>/dev/null || true)
   version="${version_line#version=}"
-  [ -n "$version" ] || version="unknown"
+  [[ -n "$version" ]] || version="unknown"
   echo "Nemo Git Integration $version (installed for $HOME_DIR)"
   echo "Layout file: $LAYOUT_FILE"
 
@@ -470,49 +470,49 @@ verify_install() {
       script=*|action=*|file=*|template=*)
         local path="${line#*=}"
         total=$((total + 1))
-        if [ ! -f "$path" ]; then
+        if [[ ! -f "$path" ]]; then
           echo "[FAIL] Missing file: $path" >&2
           failures=$((failures + 1))
           missing=$((missing + 1))
-        elif [[ "$path" == *.sh ]] && [ ! -x "$path" ]; then
+        elif [[ "$path" == *.sh ]] && [[ ! -x "$path" ]]; then
           echo "[FAIL] Script is not executable: $path" >&2
           failures=$((failures + 1))
         fi
         ;;
     esac
   done < "$MANIFEST_FILE"
-  if [ "$missing" -eq 0 ]; then
+  if [[ "$missing" -eq 0 ]]; then
     echo "[OK] Manifest files exist ($total checked)"
   fi
 
   local action_file missing_actions=0
   for action_file in "${KNOWN_ACTIONS[@]}"; do
-    if [ ! -f "$ACTIONS_DIR/$action_file" ]; then
+    if [[ ! -f "$ACTIONS_DIR/$action_file" ]]; then
       echo "[FAIL] Missing action: $action_file" >&2
       failures=$((failures + 1))
       missing_actions=$((missing_actions + 1))
     fi
   done
-  if [ "$missing_actions" -eq 0 ]; then
+  if [[ "$missing_actions" -eq 0 ]]; then
     echo "[OK] All ${#KNOWN_ACTIONS[@]} action files exist"
   fi
 
   local exec_line exec_path exec_ok=0
   for action_file in "${KNOWN_ACTIONS[@]}"; do
-    [ -f "$ACTIONS_DIR/$action_file" ] || continue
+    [[ -f "$ACTIONS_DIR/$action_file" ]] || continue
     exec_line=$(grep -m1 '^Exec=' "$ACTIONS_DIR/$action_file" || true)
     exec_path="${exec_line#Exec=}"
     exec_path="${exec_path#\"}"
     exec_path="${exec_path%% *}"
     exec_path="${exec_path%\"}"
-    if [ -z "$exec_path" ] || [ ! -x "$exec_path" ]; then
+    if [[ -z "$exec_path" ]] || [[ ! -x "$exec_path" ]]; then
       echo "[FAIL] Exec target missing or not executable for $action_file: $exec_path" >&2
       failures=$((failures + 1))
     else
       exec_ok=$((exec_ok + 1))
     fi
   done
-  if [ "$exec_ok" -eq "${#KNOWN_ACTIONS[@]}" ]; then
+  if [[ "$exec_ok" -eq "${#KNOWN_ACTIONS[@]}" ]]; then
     echo "[OK] All action Exec targets resolve"
   fi
 
@@ -527,7 +527,7 @@ verify_install() {
     failures=$((failures + 1))
   fi
 
-  if [ -d "$LEGACY_SCRIPTS_DIR" ]; then
+  if [[ -d "$LEGACY_SCRIPTS_DIR" ]]; then
     echo "[FAIL] Legacy scripts folder still exists: $LEGACY_SCRIPTS_DIR" >&2
     failures=$((failures + 1))
   fi
@@ -541,7 +541,7 @@ verify_install() {
     echo "[WARN] nemo-python is missing; status columns stay hidden until it is installed."
   fi
 
-  if [ "$failures" -eq 0 ]; then
+  if [[ "$failures" -eq 0 ]]; then
     echo "[OK] Installation verified."
     return 0
   fi
@@ -550,7 +550,7 @@ verify_install() {
 }
 
 main() {
-  while [ $# -gt 0 ]; do
+  while [[ $# -gt 0 ]]; do
     case "$1" in
       --help|-h) HELP=1 ;;
       --version) VERSION_ONLY=1 ;;
@@ -559,12 +559,12 @@ main() {
       --restart) DO_RESTART=1 ;;
       --ref)
         shift
-        [ $# -gt 0 ] || error "--ref needs a value"
+        [[ $# -gt 0 ]] || error "--ref needs a value"
         REF="$1"
         ;;
       --sha256)
         shift
-        [ $# -gt 0 ] || error "--sha256 needs a value"
+        [[ $# -gt 0 ]] || error "--sha256 needs a value"
         SHA256="$1"
         ;;
       *) error "Unknown option: $1 (use --help)" ;;
@@ -572,11 +572,11 @@ main() {
     shift
   done
 
-  if [ "$HELP" -eq 1 ]; then
+  if [[ "$HELP" -eq 1 ]]; then
     usage
     exit 0
   fi
-  if [ "$VERSION_ONLY" -eq 1 ]; then
+  if [[ "$VERSION_ONLY" -eq 1 ]]; then
     if source_ready "$SCRIPT_DIR"; then
       read_version "$SCRIPT_DIR"
     else
@@ -584,7 +584,7 @@ main() {
     fi
     exit 0
   fi
-  if [ "$VERIFY_MODE" -eq 1 ]; then
+  if [[ "$VERIFY_MODE" -eq 1 ]]; then
     verify_install
     exit $?
   fi
