@@ -17,11 +17,11 @@ teardown() {
   export ZENITY_ENTRY="feature/test-branch"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/test-branch" ]
-  [ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/test-branch" ]
-  [ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]
-  [ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "true" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/test-branch" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/test-branch" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "true" ]]
   grep -q "Branch Created" "$ZENITY_LOG"
 }
 
@@ -31,11 +31,11 @@ teardown() {
   export ZENITY_LIST="feature/other"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/other" ]
-  [ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/other" ]
-  [ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]
-  [ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "false" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature/other" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_current_branch")" = "feature/other" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_prev_branch")" = "main" ]]
+  [[ "$(cat "$HOME/.cache/nemo_git_branch_created")" = "false" ]]
   grep -q "Branch Switched" "$ZENITY_LOG"
 }
 
@@ -45,28 +45,28 @@ teardown() {
   export ZENITY_ENTRY="from-subfolder"
 
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "from-subfolder" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "from-subfolder" ]]
 }
 
 @test "s01c-branch.sh exits cleanly when cancelled" {
   export ZENITY_LIST_STATUS=1
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
-  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_prev_branch" ]]
 }
 
 @test "s01c-branch.sh reports a failure for an unknown branch" {
   export ZENITY_LIST="no-such-branch"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Git Branch Failed" "$ZENITY_LOG"
 }
 
 @test "s01c-branch.sh shows Not a Git Repository outside a repo" {
   mkdir -p "$TEST_DIR/plain"
   run "$SCRIPT_PATH" "$TEST_DIR/plain"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
