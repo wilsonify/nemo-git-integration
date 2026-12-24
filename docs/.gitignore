@@ -34,6 +34,3 @@ tmp/
 
 # Logs
 *.log
-
-# Lock file (optional - some prefer to commit this)
-Gemfile.lock
