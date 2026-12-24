@@ -45,7 +45,8 @@ def run_tests(test_type="all"):
         pytest_args = [
             str(test_dir / "test_git.py"),
             str(test_dir / "test_parse_status.py"),
-            str(test_dir / "test_paths.py")
+            str(test_dir / "test_paths.py"),
+            str(test_dir / "test_actions_tree.py")
         ]
     elif test_type == "integration":
         pytest_args = [str(test_dir / "test_integration.py")]
