@@ -1,6 +1,7 @@
 [Nemo Action]
-Name=Git UnPush
-Comment=Force Push as if you had not pushed last change to the remote.
-Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04h-unpush.sh "%P"
-Selection=s
-Extensions=any
+Name=Undo Last Push…
+Comment=Remove the last commits from the remote branch with force-with-lease
+Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04h-unpush.sh "%F"
+Selection=any
+Extensions=dir
+Conditions=exec __HOME__/.local/share/nemo-git-integration/lib/check-context.sh upstream %F;
