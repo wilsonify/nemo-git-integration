@@ -1,44 +1,38 @@
 #!/bin/bash
-# Detect what repo was cloned (ideally right after cloning).
-# Track or guess the cloned directory (often inferred from the repo URL).
-# Confirm with the user before deleting that folder.
+set -u
 
-DEST="$1"
-cd "$DEST" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $DEST"
-  exit 1
-}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Let the user pick the folder to delete
-TARGET_DIR=$(zenity --file-selection --directory \
-  --title="Select Cloned Repository to Remove" \
-  --filename="$DEST/")
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
 
-# Check if user cancelled
-if [ -z "$TARGET_DIR" ]; then
-  zenity --info --title="Unclone Cancelled" --text="No directory selected."
-  exit 0
-fi
+fb_require_zenity || exit 1
 
-# Confirm it's actually a Git repo
-if [ ! -d "$TARGET_DIR/.git" ]; then
-  zenity --warning --title="Not a Git Repo" --text="Selected directory is not a Git repository."
+TARGET_DIR="${1:-}"
+git_validate_directory "$TARGET_DIR" || exit 1
+TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)" || exit 1
+
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
 
-# Final confirmation
-zenity --question --title="Confirm Unclone" \
-  --text="This will permanently delete the cloned Git repository:\n$TARGET_DIR\n\nAre you sure?"
+if ! git_context_is_repo_root "$TARGET_DIR"; then
+  fb_error "Not a Repository Root" "'$TARGET_DIR' is inside the repository at:\n$REPO_ROOT\n\nSelect the repository's top folder to delete it."
+  exit 1
+fi
 
-if [ $? -ne 0 ]; then
-  zenity --info --title="Cancelled" --text="No changes were made."
+git_validate_destructive_repo_target "$TARGET_DIR" || exit 1
+
+if ! fb_question "Confirm Unclone" "This will permanently delete the entire repository folder and all files in it:\n\n$TARGET_DIR\n\nThis cannot be undone. Do you want to continue?"; then
+  fb_info "Cancelled" "No changes were made."
   exit 0
 fi
 
-# Delete the cloned directory
-if rm -rf "$TARGET_DIR"; then
-  zenity --info --title="Unclone Success" --text="Deleted:\n$TARGET_DIR"
+if OUTPUT=$(rm -rf -- "$TARGET_DIR" 2>&1); then
+  fb_info "Unclone Success" "Deleted:\n$TARGET_DIR"
 else
-  zenity --error --title="Unclone Failed" --text="Failed to remove:\n$TARGET_DIR"
+  fb_error "Unclone Failed" "Failed to remove:\n$TARGET_DIR\n\n$OUTPUT"
   exit 1
 fi
