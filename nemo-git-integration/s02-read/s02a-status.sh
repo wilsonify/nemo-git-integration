@@ -1,30 +1,25 @@
 #!/bin/bash
+set -u
 
-# Get the directory from the argument
-TARGET_DIR="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-cd "$TARGET_DIR" || {
-  zenity --error --title="Error" --text="Could not access directory: $TARGET_DIR"
-  exit 1
-}
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
 
-# Check if the directory is a git repository
-if [ ! -d ".git" ]; then
-  zenity --error --title="Not a Git Repository" --text="'$TARGET_DIR' is not a Git repository."
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
 
-# Run git status and capture output
-STATUS_OUTPUT=$(git status 2>&1)
-EXIT_CODE=$?
-
-if [ $EXIT_CODE -ne 0 ]; then
-  zenity --error --title="Git Error" --text="git status failed:\n$STATUS_OUTPUT"
-  exit $EXIT_CODE
+STATUS_OUTPUT=$(git -C "$REPO_ROOT" status 2>&1)
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  fb_error "Git Error" "git status failed:\n$STATUS_OUTPUT"
+  exit "$STATUS"
 fi
 
-# Display the output in a scrollable text box
-zenity --text-info \
-  --title="Git Status: $(basename "$TARGET_DIR")" \
-  --width=600 --height=400 \
-  --filename=<(echo "$STATUS_OUTPUT")
+fb_text_info "Git Status: $(basename "$REPO_ROOT")" "$STATUS_OUTPUT" 600 400
