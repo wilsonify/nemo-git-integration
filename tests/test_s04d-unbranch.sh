@@ -1,88 +1,87 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SCRIPT="$TEST_DIR/s04d-unbranch.sh"
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  cp "$SOURCE_DIR/s04-delete/s04d-unbranch.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  # Init repo
-  cd "$TEST_DIR"
-  git init > /dev/null
-
-  # Set local Git user/email so commits succeed in CI
-  git config user.name "CI Runner"
-  git config user.email "ci@example.com"
-
-  echo "first" > file.txt
-  git add file.txt && git commit -m "init" > /dev/null
-
-  # Add Zenity mock
-  export ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  export PATH="$TEST_DIR:$PATH"
-
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity] $@" >> "$ZENITY_LOG"
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  export HOME="$TEST_DIR"  # Redirect ~/.cache
-  mkdir -p "$HOME/.cache"
-
-  chown -R $USER "$TEST_DIR"
+  setup_sandbox "s04-delete/s04d-unbranch.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
 @test "deletes a newly created branch and switches back" {
-  git checkout -b feature > /dev/null
-  echo "new stuff" > file.txt
-  git commit -am "change" > /dev/null
-
+  git -C "$REPO_DIR" checkout -q -b feature
+  echo "new stuff" >> "$REPO_DIR/file.txt"
+  git -C "$REPO_DIR" commit -q -am "change"
   echo "main" > "$HOME/.cache/nemo_git_prev_branch"
   echo "feature" > "$HOME/.cache/nemo_git_current_branch"
+  echo "true" > "$HOME/.cache/nemo_git_branch_created"
 
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  run git branch --list feature
-  run git rev-parse --abbrev-ref HEAD
-  [ "$output" = "main" ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
+  [ -z "$(git -C "$REPO_DIR" branch --list feature)" ]
+  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
+  [ ! -f "$HOME/.cache/nemo_git_current_branch" ]
+  [ ! -f "$HOME/.cache/nemo_git_branch_created" ]
+  grep -q "Unbranch" "$ZENITY_LOG"
 }
 
-@test "switches back to existing branch without deleting" {
-  git checkout -b dev > /dev/null
-  git checkout main > /dev/null
-  git checkout dev > /dev/null
-
+@test "switches back to an existing branch without deleting" {
+  git -C "$REPO_DIR" checkout -q -b dev
   echo "main" > "$HOME/.cache/nemo_git_prev_branch"
   echo "dev" > "$HOME/.cache/nemo_git_current_branch"
+  echo "false" > "$HOME/.cache/nemo_git_branch_created"
 
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  run git rev-parse --abbrev-ref HEAD
-  [ "$output" = "main" ]
-  run git branch --list dev
-  [[ "$output" == *"dev"* ]]  # Not deleted
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
+  [ -n "$(git -C "$REPO_DIR" branch --list dev)" ]
 }
 
 @test "fails if branch state files are missing" {
-  rm -f "$HOME/.cache/nemo_git_prev_branch" "$HOME/.cache/nemo_git_current_branch"
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 1 ]
-  run grep -- "Unbranch Error" "$ZENITY_LOG"
+  grep -q "Unbranch Error" "$ZENITY_LOG"
 }
 
-@test "fails if current branch != recorded current" {
-  git checkout -b experimental > /dev/null
+@test "fails if current branch differs from recorded branch" {
+  git -C "$REPO_DIR" checkout -q -b experimental
   echo "dev" > "$HOME/.cache/nemo_git_prev_branch"
   echo "feature" > "$HOME/.cache/nemo_git_current_branch"
+  echo "true" > "$HOME/.cache/nemo_git_branch_created"
 
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 1 ]
-  run grep -- "Branch Mismatch" "$ZENITY_LOG"
+  grep -q "Branch Mismatch" "$ZENITY_LOG"
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "experimental" ]
+}
+
+@test "cancels cleanly when user declines confirmation" {
+  git -C "$REPO_DIR" checkout -q -b feature
+  echo "main" > "$HOME/.cache/nemo_git_prev_branch"
+  echo "feature" > "$HOME/.cache/nemo_git_current_branch"
+  echo "true" > "$HOME/.cache/nemo_git_branch_created"
+  export ZENITY_QUESTION_STATUS=1
+
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature" ]
+  [ -f "$HOME/.cache/nemo_git_prev_branch" ]
+}
+
+@test "works from a repository subfolder" {
+  git -C "$REPO_DIR" checkout -q -b feature
+  mkdir -p "$REPO_DIR/sub"
+  echo "main" > "$HOME/.cache/nemo_git_prev_branch"
+  echo "feature" > "$HOME/.cache/nemo_git_current_branch"
+  echo "true" > "$HOME/.cache/nemo_git_branch_created"
+
+  run "$SCRIPT_PATH" "$REPO_DIR/sub"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
+  [ -z "$(git -C "$REPO_DIR" branch --list feature)" ]
 }
