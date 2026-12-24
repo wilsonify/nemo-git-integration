@@ -1,40 +1,50 @@
 #!/bin/bash
+set -u
 
-TARGET_DIR="$1"
-shift
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
-  exit 1
-}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Ensure it's a Git repo
-if [ ! -d .git ]; then
-  zenity --error --title="Not a Git Repository" --text="This directory is not a Git repository."
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
+
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+shift || true
+SELECTED_FILES=()
+for file in "$@"; do
+  SELECTED_FILES+=("$(git_context_abs_path "$TARGET_DIR" "$file")")
+done
+
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
+git_validate_selected_files "${#SELECTED_FILES[@]}" || exit 1
 
-# Confirm destructive action
-zenity --question --title="Confirm Reset" \
-  --text="This will discard **local changes** to the selected files.\n\nDo you want to continue?"
-
-if [ $? -ne 0 ]; then
-  zenity --info --title="Reset Cancelled" --text="No changes were made."
+if ! fb_question "Confirm Reset" "Discard local changes in the selected files?\n\nRepository: $REPO_ROOT\n\nThis cannot be undone."; then
+  fb_info "Reset Cancelled" "No changes were made."
   exit 0
 fi
 
-# Attempt to restore each selected file
+RESTORED=()
 ERRORS=()
-for FILE in "$@"; do
-  if git restore "$FILE" 2>/dev/null; then
-    echo "Restored $FILE"
+for FILE in "${SELECTED_FILES[@]}"; do
+  if OUTPUT=$(git -C "$REPO_ROOT" restore --source=HEAD --staged --worktree -- "$FILE" 2>&1); then
+    RESTORED+=("$FILE")
+  elif OUTPUT=$(git -C "$REPO_ROOT" restore --staged -- "$FILE" 2>&1); then
+    RESTORED+=("$FILE (unstaged; file kept)")
   else
-    ERRORS+=("$FILE")
+    ERRORS+=("$FILE: $OUTPUT")
   fi
 done
 
-if [ ${#ERRORS[@]} -eq 0 ]; then
-  zenity --info --title="Restore Complete" --text="All selected files were restored."
+if [ "${#ERRORS[@]}" -eq 0 ]; then
+  BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
+  fb_info "Restore Complete" "Restored the selected files in '$REPO_ROOT' to their last committed state.\nBranch: '$BRANCH'"
 else
-  zenity --error --title="Restore Incomplete" \
-    --text="Some files could not be restored:\n\n${ERRORS[*]}"
+  MSG=""
+  for e in "${ERRORS[@]}"; do MSG+="$e\n"; done
+  fb_error "Restore Incomplete" "Some files could not be restored:\n\n$MSG"
+  exit 1
 fi
