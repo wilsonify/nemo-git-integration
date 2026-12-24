@@ -1,0 +1,7 @@
+[Nemo Action]
+Name=Undo Branch Switch
+Comment=Switch back to the branch used before the last branch change
+Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04d-unbranch.sh "%F"
+Selection=any
+Extensions=dir
+Conditions=exec __HOME__/.local/share/nemo-git-integration/lib/check-context.sh branch-state %F;
