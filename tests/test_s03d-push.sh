@@ -21,15 +21,15 @@ teardown() {
   git -C "$REPO_DIR" commit -q -m "new"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$(git -C "$REPO_DIR" rev-parse HEAD)" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$(git -C "$REPO_DIR" rev-parse HEAD)" ]]
   grep -q "Push Successful" "$ZENITY_LOG"
 }
 
 @test "sets the upstream when the branch has none" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref '@{u}')" = "origin/main" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref '@{u}')" = "origin/main" ]]
   grep -q "Set Upstream?" "$ZENITY_LOG"
   grep -q "Push Successful" "$ZENITY_LOG"
 }
@@ -37,22 +37,22 @@ teardown() {
 @test "cancels when the user declines setting upstream" {
   export ZENITY_QUESTION_STATUS=1
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Push Cancelled" "$ZENITY_LOG"
-  [ -z "$(git -C "$REPO_DIR" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)" ]
+  [[ -z "$(git -C "$REPO_DIR" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)" ]]
 }
 
 @test "fails when no remote is configured" {
   git -C "$REPO_DIR" remote remove origin
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "No Remote" "$ZENITY_LOG"
 }
 
 @test "rejects a detached HEAD" {
   git -C "$REPO_DIR" checkout -q --detach HEAD
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Detached HEAD" "$ZENITY_LOG"
 }
 
@@ -64,7 +64,7 @@ teardown() {
   git -C "$REPO_DIR" commit -q -m "new"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Push Failed" "$ZENITY_LOG"
 }
 
@@ -72,6 +72,6 @@ teardown() {
   git -C "$REPO_DIR" push -q -u origin main
   mkdir -p "$REPO_DIR/sub"
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Push Successful" "$ZENITY_LOG"
 }
