@@ -1,98 +1,82 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s03c-commit.sh"
-  cp "$SOURCE_DIR/s03-update/s03c-commit.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  # Setup zenity mock with log
-  ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  export ZENITY_LOG
-
-  export PATH="$TEST_DIR:$PATH"
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--entry"* ]]; then
-  echo "Test commit message"
-  exit 0
-elif [[ "$*" == *"--error"* || "$*" == *"--warning"* ]]; then
-  exit 1
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  # Initialize Git repo
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init
-  echo "A" > tracked.txt
-  git add tracked.txt
-  git commit -m "Initial commit"
-  echo "update" >> tracked.txt
-  echo "B" > newfile.txt
+  setup_sandbox "s03-update/s03c-commit.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
+  echo "update" >> "$REPO_DIR/file.txt"
+  echo "B" > "$REPO_DIR/newfile.txt"
+  export ZENITY_ENTRY="Test commit message"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
 @test "commits selected files successfully" {
-  run "$SCRIPT" "$TEST_DIR" "tracked.txt" "newfile.txt"
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt" "newfile.txt"
   [ "$status" -eq 0 ]
+  git -C "$REPO_DIR" log --oneline -n 1 | grep -q "Test commit message"
+  grep -q -- "--entry" "$ZENITY_LOG"
+  grep -q "Commit Successful" "$ZENITY_LOG"
+}
 
-  run git log --oneline -n 1
-  [[ "$output" == *"Test commit message"* ]]
+@test "commits files from a subfolder" {
+  mkdir -p "$REPO_DIR/sub"
+  echo "nested" > "$REPO_DIR/sub/nested.txt"
+  export ZENITY_ENTRY="Nested commit"
+  run "$SCRIPT_PATH" "$REPO_DIR/sub" "nested.txt"
+  [ "$status" -eq 0 ]
+  git -C "$REPO_DIR" show --name-only --format=%s HEAD | grep -q "Nested commit"
+  git -C "$REPO_DIR" show --name-only --format= HEAD | grep -q "sub/nested.txt"
+}
 
-  run grep -- "--entry" "$ZENITY_LOG"
-  run grep -- "--info" "$ZENITY_LOG"
+@test "commits a file with spaces, Unicode, and special characters" {
+  echo "data" > "$REPO_DIR/my file & café.txt"
+  export ZENITY_ENTRY="Special file commit"
+  run "$SCRIPT_PATH" "$REPO_DIR" "my file & café.txt"
+  [ "$status" -eq 0 ]
+  git -C "$REPO_DIR" show --name-only --format= HEAD | grep -q "my file & café.txt"
 }
 
 @test "shows zenity error if target directory not accessible" {
-  run "$SCRIPT" "/nonexistent/dir" "tracked.txt"
+  run "$SCRIPT_PATH" "/nonexistent/dir" "tracked.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Directory Error" "$ZENITY_LOG"
+  grep -q "Directory Error" "$ZENITY_LOG"
 }
 
 @test "shows zenity error if not a git repository" {
   mkdir "$TEST_DIR/notagit"
-  run "$SCRIPT" "$TEST_DIR/notagit" "tracked.txt"
+  run "$SCRIPT_PATH" "$TEST_DIR/notagit" "tracked.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Not a Git Repository" "$ZENITY_LOG"
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
 
 @test "shows zenity error if no files selected" {
-  run "$SCRIPT" "$TEST_DIR"
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -ne 0 ]
-  run grep -- "No Files Selected" "$ZENITY_LOG"
+  grep -q "No Files Selected" "$ZENITY_LOG"
 }
 
 @test "aborts on empty commit message" {
-  # Override zenity to simulate empty entry
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock Empty] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--entry"* ]]; then
-  echo ""  # Simulate empty input
-  exit 0
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  run "$SCRIPT" "$TEST_DIR" "tracked.txt"
+  export ZENITY_ENTRY=""
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Empty Commit Message" "$ZENITY_LOG"
+  grep -q "Empty Commit Message" "$ZENITY_LOG"
+}
+
+@test "aborts cleanly when the entry dialog is cancelled" {
+  export ZENITY_ENTRY_STATUS=1
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
+  [ "$status" -ne 0 ]
+  grep -q "Empty Commit Message" "$ZENITY_LOG"
 }
 
 @test "handles git commit failure gracefully" {
-  # Create invalid state by removing .git folder
-  rm -rf "$TEST_DIR/.git"
-
-  run "$SCRIPT" "$TEST_DIR" "tracked.txt"
+  rm -rf "$REPO_DIR/.git"
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Not a Git Repository" "$ZENITY_LOG"
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
