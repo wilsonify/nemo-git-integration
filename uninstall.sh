@@ -34,15 +34,15 @@ LEGACY_ICONS=(
 )
 
 HOME_DIR="${HOME:-}"
-if [ -z "$HOME_DIR" ]; then
+if [[ -z "$HOME_DIR" ]]; then
   echo "[ERROR] HOME is not set." >&2
   exit 1
 fi
 
 # When run with sudo, clean the invoking user's home for --all and user checks.
-if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+if [[ "$(id -u)" -eq 0 ]] && [[ -n "${SUDO_USER:-}" ]] && [[ "$SUDO_USER" != "root" ]]; then
   SUDO_HOME=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)
-  if [ -n "$SUDO_HOME" ] && [ -d "$SUDO_HOME" ]; then
+  if [[ -n "$SUDO_HOME" ]] && [[ -d "$SUDO_HOME" ]]; then
     HOME_DIR="$SUDO_HOME"
   fi
 fi
@@ -58,7 +58,7 @@ MANIFEST_FILE="$SCRIPTS_DIR/manifest.txt"
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 SCRIPT_DIR=""
-if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
+if [[ -n "$SCRIPT_PATH" ]] && [[ -f "$SCRIPT_PATH" ]]; then
   SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 fi
 
@@ -73,13 +73,13 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*"; }
 
 cleanup() {
-  if [ "$LOCK_HELD" -eq 1 ] && [ -n "$LOCK_DIR" ]; then
+  if [[ "$LOCK_HELD" -eq 1 ]] && [[ -n "$LOCK_DIR" ]]; then
     rmdir "$LOCK_DIR" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
 
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case "$1" in
     --system)
       MODE="system"
@@ -126,7 +126,7 @@ done
 acquire_lock() {
   local lock_path="$1"
   # --all takes a user lock first, then a system lock; release the first.
-  if [ "$LOCK_HELD" -eq 1 ] && [ -n "$LOCK_DIR" ]; then
+  if [[ "$LOCK_HELD" -eq 1 ]] && [[ -n "$LOCK_DIR" ]]; then
     rmdir "$LOCK_DIR" 2>/dev/null || true
     LOCK_HELD=0
     LOCK_DIR=""
@@ -141,20 +141,20 @@ acquire_lock() {
 }
 
 is_our_legacy_layout() {
-  [ -f "${1:-}" ] && grep -Eq 'git01a-init@untracked|git02a-status@untracked|nemo-git-integration-git' "$1" 2>/dev/null
+  [[ -f "${1:-}" ]] && grep -Eq 'git01a-init@untracked|git02a-status@untracked|nemo-git-integration-git' "$1" 2>/dev/null
 }
 
 find_layout_helper() {
   local candidate
-  if [ -n "$SCRIPT_DIR" ]; then
+  if [[ -n "$SCRIPT_DIR" ]]; then
     candidate="$SCRIPT_DIR/nemo-git-integration/lib/actions_tree.py"
-    if [ -f "$candidate" ]; then
+    if [[ -f "$candidate" ]]; then
       printf '%s\n' "$candidate"
       return 0
     fi
   fi
   candidate="$SCRIPTS_DIR/lib/actions_tree.py"
-  if [ -f "$candidate" ]; then
+  if [[ -f "$candidate" ]]; then
     printf '%s\n' "$candidate"
     return 0
   fi
@@ -166,7 +166,7 @@ layout_action_args() {
   for name in "${KNOWN_ACTIONS[@]}"; do
     LAYOUT_ARGS+=(--action-uuid "$name")
   done
-  if [ -f "$MANIFEST_FILE" ]; then
+  if [[ -f "$MANIFEST_FILE" ]]; then
     local line
     while IFS= read -r line; do
       case "$line" in
@@ -178,7 +178,7 @@ layout_action_args() {
 
 remove_layout_entries() {
   local helper result
-  if [ ! -f "$LAYOUT_FILE" ]; then
+  if [[ ! -f "$LAYOUT_FILE" ]]; then
     return 0
   fi
   if ! helper=$(find_layout_helper); then
@@ -209,18 +209,18 @@ remove_user_local() {
 
   local action
   for action in "${KNOWN_ACTIONS[@]}"; do
-    if [ -f "$ACTIONS_DIR/$action" ]; then
+    if [[ -f "$ACTIONS_DIR/$action" ]]; then
       rm -f -- "$ACTIONS_DIR/$action"
       removed_count=$((removed_count + 1))
     fi
   done
-  if [ -f "$MANIFEST_FILE" ]; then
+  if [[ -f "$MANIFEST_FILE" ]]; then
     local line
     while IFS= read -r line; do
       case "$line" in
         action=*)
           local manifest_action="${line#action=}"
-          if [ -f "$manifest_action" ]; then
+          if [[ -f "$manifest_action" ]]; then
             rm -f -- "$manifest_action"
             removed_count=$((removed_count + 1))
           fi
@@ -229,24 +229,24 @@ remove_user_local() {
     done < "$MANIFEST_FILE"
   fi
 
-  if [ -d "$SCRIPTS_DIR" ]; then
+  if [[ -d "$SCRIPTS_DIR" ]]; then
     rm -rf -- "$SCRIPTS_DIR"
     removed_count=$((removed_count + 1))
     log_info "Removed scripts folder"
   fi
-  if [ -d "$LEGACY_SCRIPTS_DIR" ]; then
+  if [[ -d "$LEGACY_SCRIPTS_DIR" ]]; then
     rm -rf -- "$LEGACY_SCRIPTS_DIR"
     removed_count=$((removed_count + 1))
     log_info "Removed legacy scripts folder"
   fi
 
-  if [ -f "$EXT_FILE" ]; then
+  if [[ -f "$EXT_FILE" ]]; then
     rm -f -- "$EXT_FILE"
     removed_count=$((removed_count + 1))
   fi
   local pyc
   for pyc in "$EXT_DIR"/__pycache__/nemo_git_status.*.pyc; do
-    if [ -e "$pyc" ]; then
+    if [[ -e "$pyc" ]]; then
       rm -f -- "$pyc"
       removed_count=$((removed_count + 1))
     fi
@@ -261,7 +261,7 @@ remove_user_local() {
 
   local icon
   for icon in "${LEGACY_ICONS[@]}"; do
-    if [ -f "$HOME_DIR/.local/share/icons/$icon" ]; then
+    if [[ -f "$HOME_DIR/.local/share/icons/$icon" ]]; then
       rm -f -- "$HOME_DIR/.local/share/icons/$icon"
       removed_count=$((removed_count + 1))
     fi
@@ -270,12 +270,12 @@ remove_user_local() {
   # Project state files only. ~/.cache/nemo is not touched.
   local state
   for state in nemo_git_prev_branch nemo_git_current_branch nemo_git_branch_created; do
-    if [ -f "$HOME_DIR/.cache/$state" ]; then
+    if [[ -f "$HOME_DIR/.cache/$state" ]]; then
       rm -f -- "$HOME_DIR/.cache/$state"
       removed_count=$((removed_count + 1))
     fi
   done
-  if [ -d "$HOME_DIR/.cache/nemo_git_pull_state" ]; then
+  if [[ -d "$HOME_DIR/.cache/nemo_git_pull_state" ]]; then
     rm -rf -- "$HOME_DIR/.cache/nemo_git_pull_state"
     removed_count=$((removed_count + 1))
   fi
@@ -286,7 +286,7 @@ remove_user_local() {
 
 remove_system_wide() {
   log_info "Removing system-wide installation..."
-  if [ "$(id -u)" -ne 0 ]; then
+  if [[ "$(id -u)" -ne 0 ]]; then
     log_error "System cleanup requires root privileges."
     log_error "Please run: sudo $0 --system"
     exit 1
@@ -295,24 +295,24 @@ remove_system_wide() {
 
   local removed_count=0 action icon pyc
   for action in "${KNOWN_ACTIONS[@]}"; do
-    if [ -f "/usr/share/nemo/actions/$action" ]; then
+    if [[ -f "/usr/share/nemo/actions/$action" ]]; then
       rm -f -- "/usr/share/nemo/actions/$action"
       removed_count=$((removed_count + 1))
     fi
   done
 
-  if [ -d "/usr/share/nemo-git-integration" ]; then
+  if [[ -d "/usr/share/nemo-git-integration" ]]; then
     rm -rf -- /usr/share/nemo-git-integration
     removed_count=$((removed_count + 1))
     log_info "Removed system scripts folder"
   fi
 
-  if [ -f "/usr/share/nemo-python/extensions/nemo_git_status.py" ]; then
+  if [[ -f "/usr/share/nemo-python/extensions/nemo_git_status.py" ]]; then
     rm -f -- /usr/share/nemo-python/extensions/nemo_git_status.py
     removed_count=$((removed_count + 1))
   fi
   for pyc in /usr/share/nemo-python/extensions/__pycache__/nemo_git_status.*.pyc; do
-    if [ -e "$pyc" ]; then
+    if [[ -e "$pyc" ]]; then
       rm -f -- "$pyc"
       removed_count=$((removed_count + 1))
     fi
@@ -326,7 +326,7 @@ remove_system_wide() {
   fi
 
   for icon in "${LEGACY_ICONS[@]}"; do
-    if [ -f "/usr/share/icons/hicolor/scalable/apps/$icon" ]; then
+    if [[ -f "/usr/share/icons/hicolor/scalable/apps/$icon" ]]; then
       rm -f -- "/usr/share/icons/hicolor/scalable/apps/$icon"
       removed_count=$((removed_count + 1))
     fi
@@ -349,7 +349,7 @@ total_checks=0
 check_file() {
   local file="$1" description="${2:-$1}"
   total_checks=$((total_checks + 1))
-  if [ -e "$file" ]; then
+  if [[ -e "$file" ]]; then
     log_error "Found: $description"
     found_files=$((found_files + 1))
     return 1
@@ -360,7 +360,7 @@ check_file() {
 check_directory() {
   local dir="$1" description="${2:-$1}"
   total_checks=$((total_checks + 1))
-  if [ -d "$dir" ]; then
+  if [[ -d "$dir" ]]; then
     log_error "Found: $description"
     found_files=$((found_files + 1))
     return 1
@@ -369,7 +369,7 @@ check_directory() {
 }
 
 check_user_layout() {
-  [ -f "$LAYOUT_FILE" ] || return 0
+  [[ -f "$LAYOUT_FILE" ]] || return 0
   local helper result
   total_checks=$((total_checks + 1))
   if ! helper=$(find_layout_helper) || ! command -v python3 >/dev/null 2>&1; then
@@ -449,7 +449,7 @@ display_verification_summary() {
   echo "Total checks performed: $total_checks"
   echo "Files/directories found: $found_files"
   echo ""
-  if [ "$found_files" -eq 0 ]; then
+  if [[ "$found_files" -eq 0 ]]; then
     log_info "All nemo-git-integration files successfully removed!"
     return 0
   fi
@@ -497,7 +497,7 @@ run_uninstall() {
   return "$status"
 }
 
-if [ "$VERIFY_MODE" -eq 1 ]; then
+if [[ "$VERIFY_MODE" -eq 1 ]]; then
   run_verification
   exit $?
 else
