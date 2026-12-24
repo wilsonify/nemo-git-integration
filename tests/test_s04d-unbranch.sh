@@ -21,12 +21,12 @@ teardown() {
   echo "true" > "$HOME/.cache/nemo_git_branch_created"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
-  [ -z "$(git -C "$REPO_DIR" branch --list feature)" ]
-  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
-  [ ! -f "$HOME/.cache/nemo_git_current_branch" ]
-  [ ! -f "$HOME/.cache/nemo_git_branch_created" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]]
+  [[ -z "$(git -C "$REPO_DIR" branch --list feature)" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_prev_branch" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_current_branch" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_branch_created" ]]
   grep -q "Unbranch" "$ZENITY_LOG"
 }
 
@@ -37,14 +37,14 @@ teardown() {
   echo "false" > "$HOME/.cache/nemo_git_branch_created"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
-  [ -n "$(git -C "$REPO_DIR" branch --list dev)" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]]
+  [[ -n "$(git -C "$REPO_DIR" branch --list dev)" ]]
 }
 
 @test "fails if branch state files are missing" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Unbranch Error" "$ZENITY_LOG"
 }
 
@@ -55,9 +55,9 @@ teardown() {
   echo "true" > "$HOME/.cache/nemo_git_branch_created"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Branch Mismatch" "$ZENITY_LOG"
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "experimental" ]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "experimental" ]]
 }
 
 @test "cancels cleanly when user declines confirmation" {
@@ -68,9 +68,9 @@ teardown() {
   export ZENITY_QUESTION_STATUS=1
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature" ]
-  [ -f "$HOME/.cache/nemo_git_prev_branch" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "feature" ]]
+  [[ -f "$HOME/.cache/nemo_git_prev_branch" ]]
 }
 
 @test "works from a repository subfolder" {
@@ -81,7 +81,7 @@ teardown() {
   echo "true" > "$HOME/.cache/nemo_git_branch_created"
 
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]
-  [ -z "$(git -C "$REPO_DIR" branch --list feature)" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]]
+  [[ -z "$(git -C "$REPO_DIR" branch --list feature)" ]]
 }
