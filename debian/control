@@ -14,12 +14,12 @@ Architecture: all
 Depends: ${misc:Depends},
          nemo (>= 3.0),
          git,
-         jq,
          zenity,
+         python3,
          coreutils,
          sed,
          findutils
-Recommends: python3-nemo
+Recommends: nemo-python
 Suggests: gitk, git-gui
 Description: Git integration for Nemo file manager
  Integrate Git directly into the Nemo file explorer via context menus.
@@ -28,7 +28,8 @@ Description: Git integration for Nemo file manager
   - Initialize, clone, and manage branches
   - View status, log, and fetch updates
   - Pull, add, commit, and push changes
-  - Reset and undo operations
+  - Discard changes and undo operations
  .
- Tested primarily on Linux Mint Debian Edition and other
- Debian-based distributions using Cinnamon/Nemo.
+ Grouped submenus need Nemo 6.2 or newer. The Git status columns need
+ nemo-python. Tested on Linux Mint Debian Edition and other Debian-based
+ distributions using Cinnamon/Nemo.
