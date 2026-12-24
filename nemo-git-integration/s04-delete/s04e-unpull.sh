@@ -21,7 +21,7 @@ cd "$REPO_ROOT" || {
   exit 1
 }
 
-if [ ! -d "$STATE_DIR" ]; then
+if [[ ! -d "$STATE_DIR" ]]; then
   fb_error "State Missing" "No pull state found to undo."
   exit 1
 fi
@@ -29,7 +29,7 @@ fi
 PULL_HEAD_FILE="$STATE_DIR/head_before_pull"
 STASHED_FILE="$STATE_DIR/was_stashed"
 
-if [ ! -f "$PULL_HEAD_FILE" ]; then
+if [[ ! -f "$PULL_HEAD_FILE" ]]; then
   fb_error "State Missing" "Missing saved HEAD commit hash."
   exit 1
 fi
@@ -41,10 +41,10 @@ if ! git -C "$REPO_ROOT" cat-file -e "${ORIGINAL_HEAD}^{commit}" 2>/dev/null; th
 fi
 
 WAS_STASHED="false"
-[ -f "$STASHED_FILE" ] && WAS_STASHED=$(cat "$STASHED_FILE")
+[[ -f "$STASHED_FILE" ]] && WAS_STASHED=$(cat "$STASHED_FILE")
 
 CURRENT_HEAD=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)
-if [ "$CURRENT_HEAD" = "$ORIGINAL_HEAD" ]; then
+if [[ "$CURRENT_HEAD" = "$ORIGINAL_HEAD" ]]; then
   fb_info "Nothing to Undo" "Current HEAD matches saved state; no pull to undo."
   rm -rf -- "$STATE_DIR"
   exit 0
@@ -57,12 +57,12 @@ fi
 
 OUTPUT=$(git -C "$REPO_ROOT" reset --hard "$ORIGINAL_HEAD" 2>&1)
 STATUS=$?
-if [ "$STATUS" -ne 0 ]; then
+if [[ "$STATUS" -ne 0 ]]; then
   fb_error "Reset Failed" "Failed to reset to $ORIGINAL_HEAD:\n\n$OUTPUT"
   exit "$STATUS"
 fi
 
-if [ "$WAS_STASHED" = "true" ]; then
+if [[ "$WAS_STASHED" = "true" ]]; then
   if STASH_OUT=$(git -C "$REPO_ROOT" stash apply 2>&1); then
     fb_info "Unpull Success" "Repository: $REPO_ROOT\nReset to pre-pull state and restored stash."
   else
