@@ -22,7 +22,7 @@ fi
 
 OUTPUT=$(git -C "$TARGET_DIR" init 2>&1)
 STATUS=$?
-if [ "$STATUS" -eq 0 ]; then
+if [[ "$STATUS" -eq 0 ]]; then
   fb_info "Git Init Success" "Initialized empty Git repository in:\n$TARGET_DIR/.git"
 else
   fb_error "Git Init Failed" "Could not initialize Git repository in:\n$TARGET_DIR\n\n$OUTPUT"
