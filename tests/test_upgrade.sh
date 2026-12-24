@@ -53,30 +53,30 @@ EOF
   create_broken_legacy_install
 
   run bash "$INSTALL"
-  [ "$status" -eq 0 ]
-  [ ! -d "$LEGACY_SCRIPTS_DIR" ]
-  [ ! -f "$LEGACY_LAYOUT" ]
-  [ ! -f "$HOME/.local/share/icons/add-file.png" ]
-  [ -f "$LAYOUT" ]
-  [ -f "$SCRIPTS_DIR/manifest.txt" ]
-  [ -f "$ACTIONS_DIR/git04d-unbranch.nemo_action" ]
+  [[ "$status" -eq 0 ]]
+  [[ ! -d "$LEGACY_SCRIPTS_DIR" ]]
+  [[ ! -f "$LEGACY_LAYOUT" ]]
+  [[ ! -f "$HOME/.local/share/icons/add-file.png" ]]
+  [[ -f "$LAYOUT" ]]
+  [[ -f "$SCRIPTS_DIR/manifest.txt" ]]
+  [[ -f "$ACTIONS_DIR/git04d-unbranch.nemo_action" ]]
   grep -q "$SCRIPTS_DIR/s01-create/s01a-init.sh" "$ACTIONS_DIR/git01a-init.nemo_action"
   ! grep -q '@untracked' "$LAYOUT"
 
   run bash "$INSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ ! -f "$LAYOUT" ]
-  [ ! -d "$SCRIPTS_DIR" ]
-  [ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]
-  [ ! -f "$HOME/.local/share/nemo-python/extensions/nemo_git_status.py" ]
-  [ -f "$HOME/.cache/nemo/keep.txt" ]
-  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
+  [[ "$status" -eq 0 ]]
+  [[ ! -f "$LAYOUT" ]]
+  [[ ! -d "$SCRIPTS_DIR" ]]
+  [[ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]]
+  [[ ! -f "$HOME/.local/share/nemo-python/extensions/nemo_git_status.py" ]]
+  [[ -f "$HOME/.cache/nemo/keep.txt" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_prev_branch" ]]
 
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"All nemo-git-integration files successfully removed"* ]]
 }
 
@@ -92,23 +92,23 @@ EOF
   create_broken_legacy_install
 
   run bash "$INSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q '"uuid": "my-user-action.nemo_action"' "$LAYOUT"
   grep -q '"uuid": "nemo-git-integration-git"' "$LAYOUT"
-  [ "$(find "$(dirname "$LAYOUT")" -maxdepth 1 -name 'actions-tree.json.bak.*' | wc -l)" -eq 1 ]
+  [[ "$(find "$(dirname "$LAYOUT")" -maxdepth 1 -name 'actions-tree.json.bak.*' | wc -l)" -eq 1 ]]
 
   run bash "$INSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
 
 @test "reinstall after upgrade stays valid" {
   create_broken_legacy_install
   run bash "$INSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run bash "$INSTALL"
-  [ "$status" -eq 0 ]
-  [ "$(grep -c '"uuid": "nemo-git-integration-git"' "$LAYOUT")" -eq 1 ]
-  [ "$(grep -c '"uuid": "git01a-init.nemo_action"' "$LAYOUT")" -eq 1 ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(grep -c '"uuid": "nemo-git-integration-git"' "$LAYOUT")" -eq 1 ]]
+  [[ "$(grep -c '"uuid": "git01a-init.nemo_action"' "$LAYOUT")" -eq 1 ]]
   run bash "$INSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
