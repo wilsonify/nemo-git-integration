@@ -9,7 +9,7 @@ DEB_FILE := $(PACKAGE_NAME)_$(VERSION)_all.deb
 # User Installation (local, per-user)
 # =============================================================================
 
-all: uninstall install
+all: install
 
 install:
 	@echo "Running install script..."
@@ -39,7 +39,7 @@ dev-deps:
 
 test:
 	@echo "Running shell script tests..."
-	bats tests/*
+	bats tests/test_*.sh
 
 test-python:
 	@echo "Running Python tests..."
@@ -157,8 +157,9 @@ help:
 	@echo "Nemo Git Integration - Build System"
 	@echo ""
 	@echo "User Installation:"
-	@echo "  make install       - Install locally for current user"
-	@echo "  make uninstall     - Remove local installation"
+	@echo "  make               - Install locally for current user (same as make install)"
+	@echo "  make install       - Install or upgrade locally for current user"
+	@echo "  make uninstall     - Remove local installation (keeps other actions and ~/.cache/nemo)"
 	@echo ""
 	@echo "Debian Package:"
 	@echo "  make deb           - Build unsigned .deb package"
@@ -172,7 +173,7 @@ help:
 	@echo "  make dev-deps      - Install Debian build dependencies"
 	@echo ""
 	@echo "Testing:"
-	@echo "  make test          - Run shell script tests"
+	@echo "  make test          - Run Bats shell tests"
 	@echo "  make test-python   - Run all Python tests"
 	@echo "  make test-all      - Run all tests"
 	@echo ""
