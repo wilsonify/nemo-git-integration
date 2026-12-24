@@ -23,7 +23,7 @@ teardown() {
 
 @test "s03a-pull.sh pulls latest changes with rebase" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "remote change" "$REPO_DIR/file.txt"
   grep -q "Git Pull Successful" "$ZENITY_LOG"
 }
@@ -31,18 +31,18 @@ teardown() {
 @test "s03a-pull.sh stashes and restores local changes around a pull" {
   echo "local edit" >> "$REPO_DIR/file.txt"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Uncommitted Changes" "$ZENITY_LOG"
   grep -q "Git Pull Successful" "$ZENITY_LOG"
   grep -q "remote change" "$REPO_DIR/file.txt"
   grep -q "local edit" "$REPO_DIR/file.txt"
-  [ -f "$HOME/.cache/nemo_git_pull_state/head_before_pull" ]
+  [[ -f "$HOME/.cache/nemo_git_pull_state/head_before_pull" ]]
 }
 
 @test "s03a-pull.sh works from a repository subfolder" {
   mkdir -p "$REPO_DIR/sub"
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "remote change" "$REPO_DIR/file.txt"
 }
 
@@ -52,7 +52,7 @@ teardown() {
   git -C "$TEST_DIR/local-only" add a.txt
   git -C "$TEST_DIR/local-only" commit -q -m init
   run "$SCRIPT_PATH" "$TEST_DIR/local-only"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "No Upstream" "$ZENITY_LOG"
 }
 
@@ -60,15 +60,15 @@ teardown() {
   echo "local edit" >> "$REPO_DIR/file.txt"
   export ZENITY_QUESTION_STATUS=1
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   ! grep -q "remote change" "$REPO_DIR/file.txt"
   grep -q "local edit" "$REPO_DIR/file.txt"
-  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
+  [[ ! -d "$HOME/.cache/nemo_git_pull_state" ]]
 }
 
 @test "s03a-pull.sh reports a non-repository folder" {
   mkdir -p "$TEST_DIR/plain"
   run "$SCRIPT_PATH" "$TEST_DIR/plain"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
