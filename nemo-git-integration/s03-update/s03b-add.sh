@@ -36,10 +36,10 @@ for file in "${SELECTED_FILES[@]}"; do
   fi
 done
 
-if [ "${#ERRORS[@]}" -gt 0 ]; then
+if [[ "${#ERRORS[@]}" -gt 0 ]]; then
   MSG=""
   for e in "${ERRORS[@]}"; do MSG+="$e\n"; done
-  if [ "${#STAGED[@]}" -gt 0 ]; then
+  if [[ "${#STAGED[@]}" -gt 0 ]]; then
     fb_warning "Add Incomplete" "Some files could not be added:\n\n$MSG"
   else
     fb_error "Git Add Failed" "Could not add selected files:\n\n$MSG"
@@ -47,7 +47,7 @@ if [ "${#ERRORS[@]}" -gt 0 ]; then
   exit 1
 fi
 
-if [ "${#STAGED[@]}" -gt 0 ]; then
+if [[ "${#STAGED[@]}" -gt 0 ]]; then
   MSG=""
   for f in "${STAGED[@]}"; do MSG+="$f\n"; done
   BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
