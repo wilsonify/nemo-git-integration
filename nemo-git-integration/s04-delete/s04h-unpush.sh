@@ -24,7 +24,7 @@ if git_context_is_detached "$REPO_ROOT"; then
   exit 1
 fi
 BRANCH=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ]; then
+if [[ -z "$BRANCH" ]] || [[ "$BRANCH" = "HEAD" ]]; then
   fb_error "Detached HEAD" "HEAD is detached. Check out a branch before undoing a push."
   exit 1
 fi
@@ -36,7 +36,7 @@ fi
 
 REMOTE="${UPSTREAM%%/*}"
 REMOTE_BRANCH="${UPSTREAM#*/}"
-if [ -z "$REMOTE" ] || [ -z "$REMOTE_BRANCH" ]; then
+if [[ -z "$REMOTE" ]] || [[ -z "$REMOTE_BRANCH" ]]; then
   fb_error "No Upstream" "Could not read the upstream remote for branch '$BRANCH'."
   exit 1
 fi
@@ -61,7 +61,7 @@ fi
 
 OUTPUT=$(git -C "$REPO_ROOT" push --force-with-lease "$REMOTE" "HEAD~${NUM_COMMITS}:refs/heads/${REMOTE_BRANCH}" 2>&1)
 STATUS=$?
-if [ "$STATUS" -eq 0 ]; then
+if [[ "$STATUS" -eq 0 ]]; then
   fb_info "Unpush Successful" "Last $NUM_COMMITS commit(s) removed from remote '$UPSTREAM'."
 else
   fb_error "Unpush Failed" "Unpush to '$UPSTREAM' failed:\n\n$OUTPUT\n\nThe remote may have moved. Fetch and try again."
