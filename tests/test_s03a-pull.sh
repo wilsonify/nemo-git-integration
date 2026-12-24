@@ -1,50 +1,74 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s03a-pull.sh"
-  cp "$SOURCE_DIR/s03-update/s03a-pull.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  # Create a mock zenity
-  export PATH="$TEST_DIR:$PATH"
-  ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  cat <<EOF > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock] \$@" >> "$ZENITY_LOG"
-if [[ "\$@" == *"--question"* ]]; then exit 0; fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  # Setup local and remote git repositories
-  REMOTE_REPO=$(mktemp -d)
-  git config --global init.defaultBranch main
-  git init --bare "$REMOTE_REPO"
-
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init
-  echo "test" > file.txt
-  git add file.txt
-  git commit -m "initial"
-  git remote add origin "$REMOTE_REPO"
-  git push -u origin main
+  setup_sandbox "s03-update/s03a-pull.sh"
+  git init -q --bare "$TEST_DIR/remote.git"
+  make_remote_repo "$TEST_DIR/repo"
+  git -C "$TEST_DIR/repo" remote add origin "$TEST_DIR/remote.git"
+  git -C "$TEST_DIR/repo" push -q -u origin main
+  git clone -q "$TEST_DIR/remote.git" "$TEST_DIR/other"
+  git -C "$TEST_DIR/other" config user.name "Other"
+  git -C "$TEST_DIR/other" config user.email "other@example.com"
+  echo "remote change" >> "$TEST_DIR/other/file.txt"
+  git -C "$TEST_DIR/other" commit -q -am "remote change"
+  git -C "$TEST_DIR/other" push -q
+  REPO_DIR="$TEST_DIR/repo"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR" "$REMOTE_REPO"
+  teardown_sandbox
 }
 
 @test "s03a-pull.sh pulls latest changes with rebase" {
-  # Add new change to stash
-  echo "local edit" >> file.txt
-
-  run "$SCRIPT" "$TEST_DIR"
-
+  run "$SCRIPT_PATH" "$REPO_DIR"
   [ "$status" -eq 0 ]
-  [ -f "$TEST_DIR/.git/config" ]
-  grep -q "pull --rebase" "$ZENITY_LOG" || true  # Optional, since it's a script echo not a direct command
+  grep -q "remote change" "$REPO_DIR/file.txt"
   grep -q "Git Pull Successful" "$ZENITY_LOG"
+}
+
+@test "s03a-pull.sh stashes and restores local changes around a pull" {
+  echo "local edit" >> "$REPO_DIR/file.txt"
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  grep -q "Uncommitted Changes" "$ZENITY_LOG"
+  grep -q "Git Pull Successful" "$ZENITY_LOG"
+  grep -q "remote change" "$REPO_DIR/file.txt"
+  grep -q "local edit" "$REPO_DIR/file.txt"
+  [ -f "$HOME/.cache/nemo_git_pull_state/head_before_pull" ]
+}
+
+@test "s03a-pull.sh works from a repository subfolder" {
+  mkdir -p "$REPO_DIR/sub"
+  run "$SCRIPT_PATH" "$REPO_DIR/sub"
+  [ "$status" -eq 0 ]
+  grep -q "remote change" "$REPO_DIR/file.txt"
+}
+
+@test "s03a-pull.sh fails without an upstream" {
+  git init -q "$TEST_DIR/local-only"
+  echo x > "$TEST_DIR/local-only/a.txt"
+  git -C "$TEST_DIR/local-only" add a.txt
+  git -C "$TEST_DIR/local-only" commit -q -m init
+  run "$SCRIPT_PATH" "$TEST_DIR/local-only"
+  [ "$status" -eq 1 ]
+  grep -q "No Upstream" "$ZENITY_LOG"
+}
+
+@test "s03a-pull.sh cancels when the user declines stashing" {
+  echo "local edit" >> "$REPO_DIR/file.txt"
+  export ZENITY_QUESTION_STATUS=1
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -eq 0 ]
+  ! grep -q "remote change" "$REPO_DIR/file.txt"
+  grep -q "local edit" "$REPO_DIR/file.txt"
+  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
+}
+
+@test "s03a-pull.sh reports a non-repository folder" {
+  mkdir -p "$TEST_DIR/plain"
+  run "$SCRIPT_PATH" "$TEST_DIR/plain"
+  [ "$status" -ne 0 ]
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
