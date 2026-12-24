@@ -29,9 +29,9 @@ teardown() {
   EXPECTED_REMOTE=$(git -C "$REPO_DIR" rev-parse HEAD~1)
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$EXPECTED_REMOTE" ]
-  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$LOCAL_HEAD" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$EXPECTED_REMOTE" ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$LOCAL_HEAD" ]]
   grep -q "Unpush Successful" "$ZENITY_LOG"
   grep -q "Confirm Unpush" "$ZENITY_LOG"
 }
@@ -43,23 +43,23 @@ teardown() {
   EXPECTED_REMOTE=$(git -C "$REPO_DIR" rev-parse HEAD~1)
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git --git-dir="$TEST_DIR/upstream.git" rev-parse refs/heads/main)" = "$EXPECTED_REMOTE" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git --git-dir="$TEST_DIR/upstream.git" rev-parse refs/heads/main)" = "$EXPECTED_REMOTE" ]]
 }
 
 @test "rejects invalid commit counts" {
   export ZENITY_ENTRY="abc"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Invalid Input" "$ZENITY_LOG"
 
   export ZENITY_ENTRY="0"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
 
   export ZENITY_ENTRY="99"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
 }
 
 @test "fails without an upstream" {
@@ -68,14 +68,14 @@ teardown() {
   git -C "$TEST_DIR/local-only" add a.txt
   git -C "$TEST_DIR/local-only" commit -q -m init
   run "$SCRIPT_PATH" "$TEST_DIR/local-only"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "No Upstream" "$ZENITY_LOG"
 }
 
 @test "rejects a detached HEAD" {
   git -C "$REPO_DIR" checkout -q --detach HEAD
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Detached HEAD" "$ZENITY_LOG"
 }
 
@@ -89,7 +89,7 @@ teardown() {
   git -C "$TEST_DIR/other" push -q
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   grep -q "Unpush Failed" "$ZENITY_LOG"
 }
 
@@ -97,6 +97,6 @@ teardown() {
   export ZENITY_QUESTION_STATUS=1
   REMOTE_HEAD=$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$REMOTE_HEAD" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git --git-dir="$TEST_DIR/remote.git" rev-parse refs/heads/main)" = "$REMOTE_HEAD" ]]
 }
