@@ -38,10 +38,10 @@ for file in "${SELECTED_FILES[@]}"; do
   fi
 done
 
-if [ "${#ERRORS[@]}" -gt 0 ]; then
+if [[ "${#ERRORS[@]}" -gt 0 ]]; then
   MSG=""
   for e in "${ERRORS[@]}"; do MSG+="$e\n"; done
-  if [ "${#UNSTAGED[@]}" -gt 0 ]; then
+  if [[ "${#UNSTAGED[@]}" -gt 0 ]]; then
     fb_warning "Unstage Incomplete" "Some files could not be unstaged:\n\n$MSG"
   else
     fb_error "Git Unstage Failed" "Could not unstage selected files:\n\n$MSG"
@@ -49,7 +49,7 @@ if [ "${#ERRORS[@]}" -gt 0 ]; then
   exit 1
 fi
 
-if [ "${#UNSTAGED[@]}" -gt 0 ]; then
+if [[ "${#UNSTAGED[@]}" -gt 0 ]]; then
   MSG=""
   for f in "${UNSTAGED[@]}"; do MSG+="$f\n"; done
   fb_info "Git Unstage Successful" "Unstaged the following files:\n$MSG"
