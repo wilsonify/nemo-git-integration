@@ -23,7 +23,7 @@ fi
 git_validate_selected_files "${#SELECTED_FILES[@]}" || exit 1
 
 LAST_COMMIT_HASH=$(git -C "$REPO_ROOT" log -1 --pretty=format:%H 2>/dev/null)
-if [ -z "$LAST_COMMIT_HASH" ]; then
+if [[ -z "$LAST_COMMIT_HASH" ]]; then
   fb_error "No Commits" "This repository has no commits to undo."
   exit 1
 fi
@@ -42,7 +42,7 @@ for FILE in "${SELECTED_FILES[@]}"; do
   fi
 done
 
-if [ "$MATCH" != true ]; then
+if [[ "$MATCH" != true ]]; then
   fb_error "No Matching Commit" "The last commit does not include the selected files. Cannot uncommit safely."
   exit 1
 fi
@@ -53,7 +53,7 @@ fi
 
 OUTPUT=$(git -C "$REPO_ROOT" reset --soft HEAD~1 2>&1)
 STATUS=$?
-if [ "$STATUS" -eq 0 ]; then
+if [[ "$STATUS" -eq 0 ]]; then
   BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
   fb_info "Uncommit Successful" "Last commit has been undone on '$BRANCH'.\nYour changes are now staged."
 else
