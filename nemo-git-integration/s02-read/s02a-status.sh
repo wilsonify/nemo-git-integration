@@ -17,7 +17,7 @@ fi
 
 STATUS_OUTPUT=$(git -C "$REPO_ROOT" status 2>&1)
 STATUS=$?
-if [ "$STATUS" -ne 0 ]; then
+if [[ "$STATUS" -ne 0 ]]; then
   fb_error "Git Error" "git status failed:\n$STATUS_OUTPUT"
   exit "$STATUS"
 fi
