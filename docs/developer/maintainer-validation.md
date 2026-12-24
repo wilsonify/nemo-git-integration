@@ -5,380 +5,146 @@ parent: Developer Guide
 nav_order: 3
 ---
 
-# Maintainer Validation Checklist - Uninstall Cleanup Fix
+# Maintainer Validation Checklist
 
-This document provides step-by-step validation procedures for maintainers to confirm the uninstall cleanup improvements work correctly.
+This document describes how maintainers validate the menu, installer,
+uninstaller, layout helper, and migration changes.
 
-## Summary of Changes
+## What Changed
 
-### Files Modified
+- Menu: one top-level **Git** submenu in `nemo/actions-tree.json` with daily
+  actions, **Changes**, **Repository**, and **Advanced** nested submenus, plus
+  the new `git04d-unbranch.nemo_action`. Action IDs use `.nemo_action` (no
+  `@untracked`). Submenu IDs start with `nemo-git-integration-`.
+- Visibility: `Conditions=exec .../lib/check-context.sh MODE %F;` replaces the
+  invalid `filename .git` condition.
+- Scripts: all use `nemo-git-integration/lib/` helpers, resolve the repository
+  root via Git (subfolders, worktrees), quote paths, and show real Git errors.
+- Installer: per-user path `~/.local/share/nemo-git-integration`, layout merged
+  into `~/.config/nemo/actions-tree.json` by `lib/actions_tree.py` with backups,
+  atomic writes, lock, manifest, `--dry-run`, `--verify`, `--restart`, `--ref`,
+  `--sha256`, legacy migration, no `jq`, no icons, no forced Nemo close.
+- Uninstaller: removes only project files, layout subtree, state, legacy
+  leftovers; keeps other actions/layout entries and `~/.cache/nemo`; supports
+  piped execution, `--system`, `--all`, `--verify`, `--help`.
+- Packaging/CI: `debian/rules` installs the library and layout template and
+  drops `/etc/xdg` layout and icons; `debian/control` drops `jq`; `debian/postrm`
+  is safe; CI removes `jq`, runs the new tests, and releases include the source
+  archive, `SHA256SUMS`, and signed checksums.
 
-1. **`debian/postrm`** - Complete rewrite with proper cleanup logic
-2. **`uninstall.sh`** - Consolidated script with user-local, system-wide, and verification modes
-3. **`tests/test_uninstall.sh`** - Enhanced test coverage including all modes
-
-### Consolidation
-
-The functionality of three separate scripts has been consolidated into a single `uninstall.sh`:
-
-- Default behavior: User-local uninstall
-- `--system` flag: System-wide cleanup
-- `--all` flag: Both user-local and system-wide
-- `--verify` flag: Verification of complete removal
-
-## Quick Validation
-
-Run all tests to ensure everything works:
-
-```bash
-# Install BATS if not already installed
-sudo apt-get install -y bats
-
-# Run all uninstall-related tests
-bats tests/test_uninstall.sh
-```
-
-Expected result: All 19 tests should pass.
-
-## Detailed Validation Procedures
-
-### Test 1: User-Local Installation and Removal
-
-**Purpose**: Verify user-local install/uninstall cycle works correctly.
-
-**Steps**:
+## Automated Checks
 
 ```bash
-# 1. Install to user home directory
-./install.sh
-
-# 2. Verify files are installed
-ls ~/.local/share/nemo/actions/git*.nemo_action
-ls ~/.local/share/nemo/nemo-git-integration/
-ls ~/.local/share/nemo-python/extensions/nemo_git_status.py
-ls ~/.config/nemo/actions/actions-tree.json
-
-# 3. Uninstall
-./uninstall.sh
-
-# 4. Verify complete removal
-./uninstall.sh --verify
-```
-
-**Expected Result**:
-
-- Step 2: All files should exist
-- Step 4: Output should show "All nemo-git-integration files successfully removed!"
-
-### Test 2: Debian Package Installation and Removal
-
-**Purpose**: Verify system-wide package install/uninstall works correctly.
-
-**Prerequisites**: Must have built the `.deb` package first.
-
-**Steps**:
-
-```bash
-# 1. Build the package
-make deb
-
-# 2. Install the package
-sudo dpkg -i ../nemo-git-integration_*.deb
-
-# 3. Verify system-wide installation
-ls /usr/share/nemo/actions/git*.nemo_action
-ls /usr/share/nemo-git-integration/
-ls /usr/share/nemo-python/extensions/nemo_git_status.py
-ls /etc/xdg/nemo/actions/actions-tree.json
-
-# 4. Purge the package
-sudo dpkg --purge nemo-git-integration
-
-# 5. Verify complete removal
-sudo ./uninstall.sh --verify
-```
-
-**Expected Result**:
-
-- Step 3: All system files should exist
-- Step 5: Output should show "All nemo-git-integration files successfully removed!"
-
-### Test 3: Cleanup Script Functionality
-
-**Purpose**: Verify comprehensive cleanup script handles both installations.
-
-**Steps**:
-
-```bash
-# 1. Install user-local
-./install.sh
-
-# 2. Run cleanup
-./uninstall.sh --all
-
-# 3. Verify removal
-./uninstall.sh --verify
-```
-
-**Expected Result**:
-
-- Step 3: Should report complete removal
-
-### Test 4: Idempotency
-
-**Purpose**: Verify scripts can be run multiple times safely.
-
-**Steps**:
-
-```bash
-# Run uninstall multiple times
-./uninstall.sh
-./uninstall.sh
-./uninstall.sh
-
-# Run cleanup multiple times
-./uninstall.sh --all
-./uninstall.sh --all
-./uninstall.sh --all
-
-# Verify no errors and clean state
-./uninstall.sh --verify
-```
-
-**Expected Result**:
-
-- No errors from any script
-- Final verification shows clean state
-
-### Test 5: Nemo Context Menu Check
-
-**Purpose**: Verify Git menu items disappear after uninstall (manual test).
-
-**Prerequisites**:
-
-- Nemo file manager installed
-- Desktop environment running
-
-**Steps**:
-
-```bash
-# 1. Install
-./install.sh
-
-# 2. Open Nemo and right-click a folder
-# Verify: Git submenu appears with actions
-
-# 3. Uninstall
-./uninstall.sh
-
-# 4. Clear Nemo cache and restart
-rm -rf ~/.cache/nemo
-nemo -q
-sleep 2
-nemo &
-
-# 5. Open Nemo and right-click a folder again
-# Verify: Git submenu no longer appears
-```
-
-**Expected Result**:
-
-- After step 2: Git menu items visible
-- After step 5: Git menu items NOT visible
-
-### Test 6: Selective File Removal
-
-**Purpose**: Verify uninstall doesn't delete unrelated user files.
-
-**Steps**:
-
-```bash
-# 1. Create unrelated files in same directories
-mkdir -p ~/.local/share/icons
-touch ~/.local/share/icons/my-custom-icon.png
-touch ~/.local/share/nemo/actions/my-custom-action.nemo_action
-
-# 2. Install nemo-git-integration
-./install.sh
-
-# 3. Uninstall nemo-git-integration
-./uninstall.sh
-
-# 4. Verify custom files still exist
-ls ~/.local/share/icons/my-custom-icon.png
-ls ~/.local/share/nemo/actions/my-custom-action.nemo_action
-
-# 5. Cleanup test files
-rm ~/.local/share/icons/my-custom-icon.png
-rm ~/.local/share/nemo/actions/my-custom-action.nemo_action
-```
-
-**Expected Result**:
-
-- Step 4: Custom files should still exist (not deleted)
-
-### Test 7: System-Wide Cleanup (Requires Root)
-
-**Purpose**: Verify uninstall.sh can clean system-wide installation.
-
-**Steps**:
-
-```bash
-# 1. Install system-wide via package
-sudo dpkg -i ../nemo-git-integration_*.deb
-
-# 2. Use cleanup script with --system flag
-sudo ./uninstall.sh --all --system
-
-# 3. Verify removal
-sudo ./uninstall.sh --verify
-```
-
-**Expected Result**:
-
-- Step 3: Should report complete removal
-
-## Regression Testing
-
-After changes, verify these scenarios don't break:
-
-### Scenario 1: Normal Install/Uninstall Still Works
-
-```bash
-./install.sh && ./uninstall.sh
-echo $?  # Should be 0
-```
-
-### Scenario 2: Package Building Still Works
-
-```bash
-make deb
-echo $?  # Should be 0
-ls -l ../nemo-git-integration_*.deb  # Package should exist
-```
-
-### Scenario 3: Existing Tests Still Pass
-
-```bash
+# Syntax and JSON
+for f in install.sh uninstall.sh nemo-git-integration/lib/*.sh nemo-git-integration/s0*/*.sh; do
+  bash -n "$f"
+done
+python3 -m json.tool nemo/actions-tree.json >/dev/null
+
+# Python layout helper tests
+python3 -m pytest nemo-python/tests/test_actions_tree.py -v
+
+# Bats suites (Linux, with git/zenity/python3/bats installed)
 bats tests/test_*.sh
-# All tests should pass
+# or: make test-all
 ```
 
-## Performance Testing
+Bats files cover: init, clone, branch, fetch, pull, add, commit, push, reset,
+uninit, unclone, unbranch, unpull, unadd, uncommit, unpush, context checks,
+static layout/action consistency, install, uninstall, and legacy upgrade.
 
-Verify scripts execute in reasonable time:
+## Manual Validation on Linux Mint
+
+Test with Nemo 6.2 (minimum for submenus) and the current Mint Nemo version.
+
+### 1. Fresh inspect-and-run install
 
 ```bash
-# Each should complete in under 5 seconds
-time ./install.sh
-time ./uninstall.sh
-time ./uninstall.sh --all
-time ./uninstall.sh --verify
+curl -fsSLO https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh
+less install.sh
+bash install.sh
+./install.sh --verify
 ```
 
-## Edge Cases to Test
+Check:
 
-### Edge Case 1: Partial Installation
+- `~/.config/nemo/actions-tree.json` exists and contains `nemo-git-integration-git`;
+- `~/.config/nemo/actions/actions-tree.json` does not exist;
+- actions are in `~/.local/share/nemo/actions/`; scripts are in
+  `~/.local/share/nemo-git-integration/`; manifest exists;
+- right-click shows one **Git** submenu with the grouped layout (Nemo 6.2+);
+- restart Nemo (`nemo -q; nemo &`) and confirm the status columns work when
+  `nemo-python` is installed, and a clear warning appears when it is missing.
+
+### 2. One-liner and tagged install
 
 ```bash
-# Create only some files
-mkdir -p ~/.local/share/nemo/actions
-touch ~/.local/share/nemo/actions/git01a-init.nemo_action
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh | bash -s -- --ref vX.Y.Z
+```
 
-# Run uninstall
+Tagged install must verify `nemo-git-integration-<tag>-src.tar.gz` against
+`SHA256SUMS` and fail on mismatch. Expected files must exist after extraction.
+
+### 3. Menu context checks
+
+In Nemo, verify visibility in each context:
+
+- Ordinary folder outside a repo: only Initialize Repository… and Clone Repository… appear.
+- Repo root, repo subfolder, linked worktree: repo actions appear; file actions need selection.
+- Repo without remote: Pull/Push/Undo Last Push hidden; Fetch hidden.
+- Repo with remote but no upstream: Fetch visible; Pull and Undo Last Push hidden; Push visible and offers to set upstream.
+- After branch switch/create: Undo Branch Switch appears; after pull: Undo Last Pull appears.
+- Clean, modified, staged, unstaged, and untracked repos: file actions behave as expected.
+- Empty submenus hide automatically.
+
+### 4. Destructive confirmations
+
+- **Remove Git Metadata…** confirmation shows the full repo path and says files stay; only `.git` is removed.
+- **Delete Repository Folder…** acts on the selected/open folder directly (no extra picker), shows the full path, says the entire folder is deleted; selecting a subfolder is refused.
+- **Discard Changes…**, **Undo Last Commit…**, **Undo Last Push…**, **Undo Last Pull**, **Undo Branch Switch** each show the exact effect and repo path.
+- Running a destructive script from a place where the menu would hide it is still refused.
+
+### 5. Upgrade from the current broken install
+
+Start from the old layout/scripts/actions, then run the new installer. Check:
+
+- `~/.local/share/nemo/nemo-git-integration` removed;
+- old `~/.config/nemo/actions/actions-tree.json` removed only if ours;
+- old `@untracked` IDs gone; an existing modern layout keeps its user entries and gets one timestamped backup;
+- reinstall is a no-op with no duplicate submenu;
+- malformed layout JSON is refused before any change;
+- `--dry-run` lists changes and writes nothing;
+- `~/.cache/nemo` is untouched.
+
+### 6. Uninstall
+
+```bash
 ./uninstall.sh
-
-# Should handle gracefully without errors
-echo $?  # Should be 0
+./uninstall.sh --verify
 ```
 
-### Edge Case 2: No Installation
+Also test piped uninstall, and (on a disposable system) `sudo ./uninstall.sh --system`.
+Check that other actions/layout entries and `~/.cache/nemo` remain and that
+`~/.cache/nemo_git_*` state is removed. Nemo must not be killed by uninstall.
+
+### 7. Package build and purge
 
 ```bash
-# Run uninstall without any installation
-./uninstall.sh
-
-# Should handle gracefully
-echo $?  # Should be 0
+make deb
+sudo dpkg -i ../nemo-git-integration_*_all.deb
+sudo apt-get install -f -y
+test -d /usr/share/nemo-git-integration/lib
+test -f /usr/share/nemo-git-integration/actions-tree.json
+sudo dpkg --purge nemo-git-integration
 ```
 
-### Edge Case 3: Mixed Installation
-
-```bash
-# Install user-local
-./install.sh
-
-# Also manually copy a file to system location
-sudo mkdir -p /usr/share/nemo/actions
-sudo touch /usr/share/nemo/actions/git01a-init.nemo_action
-
-# Run user cleanup
-./uninstall.sh --all
-
-# Verify user files removed but system file remains
-./uninstall.sh --verify  # Should detect system file
-
-# Cleanup system file
-sudo ./uninstall.sh --all --system
-```
-
-## Documentation Validation
-
-Verify documentation is accurate and helpful:
-
-1. Read through `docs/UNINSTALL.md`
-2. Follow each procedure listed
-3. Confirm all commands work as documented
-4. Check that troubleshooting steps resolve common issues
-
-## Sign-Off Checklist
-
-Mark each item as complete:
-
-- [ ] All 19 automated tests pass
-- [ ] User-local install/uninstall cycle works
-- [ ] System-wide install/purge works
-- [ ] Cleanup script removes all files
-- [ ] Scripts are idempotent
-- [ ] Nemo menu items disappear after uninstall
-- [ ] Unrelated user files are preserved
-- [ ] No errors in any normal usage scenario
-- [ ] Documentation is accurate and complete
-- [ ] Performance is acceptable (<5s per operation)
-- [ ] Edge cases handled gracefully
-- [ ] Regression tests pass
+Confirm `/etc/xdg/nemo/actions/actions-tree.json` and icons are not installed,
+and other users' caches are not cleared.
 
 ## Known Limitations
 
-Document any known issues or limitations:
-
-1. **Nemo Auto-restart**: The scripts attempt to restart Nemo, but this may not work in all desktop environments. Users may need to manually restart or log out/in.
-
-2. **System-Wide Cache Clearing**: The `debian/postrm` script attempts to clear Nemo cache for logged-in users, but this is best-effort and may not work for all users.
-
-3. **Icon Cache**: Icon cache updates require `gtk-update-icon-cache`, which may not be available on all systems.
-
-## Troubleshooting for Maintainers
-
-If validation fails:
-
-1. **Check test output**: `bats -t tests/test_uninstall.sh` for detailed output
-2. **Verify dependencies**: Ensure `jq`, `zenity`, `git` are installed
-3. **Check permissions**: Some operations require write access to test directories
-4. **Review logs**: Scripts output `[INFO]` and `[ERROR]` messages
-5. **Manual inspection**: Use `ls -la` to check directories mentioned in uninstall.sh
-
-## Reporting Issues
-
-If you find issues during validation:
-
-1. Note which test/scenario failed
-2. Capture full output/error messages
-3. Document your environment (OS, Nemo version, installation method)
-4. Create a GitHub issue with this information
-
-## Additional Resources
-
-- [UNINSTALL.md](UNINSTALL.md) - User-facing uninstall guide
-- [debian/postrm](../debian/postrm) - Package removal script
-- [uninstall.sh](../uninstall.sh) - Consolidated uninstall script (supports --system, --all, --verify flags)
+- Submenus require Nemo 6.2+; older versions show a flat menu (installer warns).
+- Status columns require `nemo-python`; install continues with a warning if missing.
+- `--restart` only works in a graphical session where Nemo is running.
+- `uninstall.sh --system` / `--all` system cleanup needs root.
