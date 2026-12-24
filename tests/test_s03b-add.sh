@@ -1,92 +1,73 @@
 #!/usr/bin/env bats
 
+load test_helper
+
 setup() {
-  TEST_DIR=$(mktemp -d)
-  SOURCE_DIR="${BATS_TEST_DIRNAME}/../nemo-git-integration"
-  SCRIPT="$TEST_DIR/s03b-add.sh"
-  cp "$SOURCE_DIR/s03-update/s03b-add.sh" "$SCRIPT"
-  chmod +x "$SCRIPT"
-
-  # Setup zenity mock with log
-  ZENITY_LOG="$TEST_DIR/zenity_log.txt"
-  export ZENITY_LOG
-
-  export PATH="$TEST_DIR:$PATH"
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--question"* ]]; then
-  exit 0  # simulate "OK"
-elif [[ "$*" == *"--error"* || "$*" == *"--warning"* ]]; then
-  exit 1
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-
-  # Initialize git repo
-  cd "$TEST_DIR"
-  git config --global init.defaultBranch main
-  git init
-  echo "Hello" > file1.txt
-  echo "World" > file2.txt
-  git add .
-  git commit -m "Initial commit"
-  touch file3.txt           # New untracked file
+  setup_sandbox "s03-update/s03b-add.sh"
+  make_repo "$TEST_DIR/repo"
+  REPO_DIR="$TEST_DIR/repo"
+  echo "World" > "$REPO_DIR/file2.txt"
+  git -C "$REPO_DIR" add file2.txt
+  git -C "$REPO_DIR" commit -q -m "second commit"
+  touch "$REPO_DIR/file3.txt"
 }
 
 teardown() {
-  rm -rf "$TEST_DIR"
+  teardown_sandbox
 }
 
-@test "adds selected files successfully and shows zenity info" {
-  git reset  # Ensure clean staging area
-
-  run "$SCRIPT" "$TEST_DIR" "file1.txt" "file3.txt"
+@test "adds selected files successfully and shows zenity dialogs" {
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt" "file3.txt"
   [ "$status" -eq 0 ]
+  git -C "$REPO_DIR" diff --cached --name-only | grep -q "file3.txt"
+  grep -q -- "--question" "$ZENITY_LOG"
+  grep -q -- "--info" "$ZENITY_LOG"
+  grep -q "Git Add Successful" "$ZENITY_LOG"
+}
 
-  # ✅ Validate staging
-  run git diff --cached --name-only
-  echo "$output"
+@test "adds files with spaces, Unicode, and shell-special characters" {
+  touch "$REPO_DIR/my file & café.txt"
+  touch "$REPO_DIR/dollar\$name.txt"
+  touch "$REPO_DIR/quote's.txt"
 
-  [[ "$output" == *file3.txt* ]]
+  run "$SCRIPT_PATH" "$REPO_DIR" "my file & café.txt" 'dollar$name.txt' "quote's.txt"
+  [ "$status" -eq 0 ]
+  staged=$(git -C "$REPO_DIR" diff --cached --name-only)
+  [[ "$staged" == *"my file & café.txt"* ]]
+  [[ "$staged" == *'dollar$name.txt'* ]]
+  [[ "$staged" == *"quote's.txt"* ]]
+}
 
-  # ✅ Validate zenity dialogs
-  run grep -- "--question" "$ZENITY_LOG"
-  run grep -- "--info" "$ZENITY_LOG"
+@test "adds files from a repository subfolder" {
+  mkdir -p "$REPO_DIR/sub dir"
+  touch "$REPO_DIR/sub dir/nested file.txt"
+  run "$SCRIPT_PATH" "$REPO_DIR/sub dir" "nested file.txt"
+  [ "$status" -eq 0 ]
+  git -C "$REPO_DIR" diff --cached --name-only | grep -q "sub dir/nested file.txt"
 }
 
 @test "shows zenity error if target directory not accessible" {
-  run "$SCRIPT" "/nonexistent/dir" "file1.txt"
+  run "$SCRIPT_PATH" "/nonexistent/dir" "file1.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Directory Error" "$ZENITY_LOG"
+  grep -q "Directory Error" "$ZENITY_LOG"
 }
 
 @test "shows zenity error if not a git repository" {
   mkdir "$TEST_DIR/notagit"
-  run "$SCRIPT" "$TEST_DIR/notagit" "file1.txt"
+  run "$SCRIPT_PATH" "$TEST_DIR/notagit" "file1.txt"
   [ "$status" -ne 0 ]
-  run grep -- "Not a Git Repository" "$ZENITY_LOG"
+  grep -q "Not a Git Repository" "$ZENITY_LOG"
+}
+
+@test "shows zenity error if no files selected" {
+  run "$SCRIPT_PATH" "$REPO_DIR"
+  [ "$status" -ne 0 ]
+  grep -q "No Files Selected" "$ZENITY_LOG"
 }
 
 @test "exits cleanly when user cancels add confirmation" {
-  # Override zenity to simulate cancel
-  cat <<'EOF' > "$TEST_DIR/zenity"
-#!/bin/bash
-echo "[Zenity Mock Cancel] $@" >> "$ZENITY_LOG"
-if [[ "$*" == *"--question"* ]]; then
-  exit 1  # simulate "Cancel"
-fi
-exit 0
-EOF
-  chmod +x "$TEST_DIR/zenity"
-  export ZENITY_LOG  # Re-export in case subshells don't inherit
-
-  git reset  # Ensure clean staging area
-
-  run "$SCRIPT" "$TEST_DIR" "file1.txt"
+  export ZENITY_QUESTION_STATUS=1
+  run "$SCRIPT_PATH" "$REPO_DIR" "file.txt"
   [ "$status" -eq 0 ]
-
-  run git diff --cached --name-only
-  [[ "$output" != *file1.txt* ]]
+  ! git -C "$REPO_DIR" diff --cached --name-only | grep -q "file.txt"
 }
