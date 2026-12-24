@@ -15,20 +15,20 @@ teardown() {
 
 @test "fails if target dir is inaccessible" {
   run "$SCRIPT_PATH" "$TEST_DIR/nonexistent"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Directory Error" "$ZENITY_LOG"
 }
 
 @test "fails if target is not a git repo" {
   mkdir -p "$TEST_DIR/not_a_git"
   run "$SCRIPT_PATH" "$TEST_DIR/not_a_git"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Not a Git Repository" "$ZENITY_LOG"
 }
 
 @test "fails if state directory missing" {
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "State Missing" "$ZENITY_LOG"
 }
 
@@ -36,7 +36,7 @@ teardown() {
   mkdir -p "$HOME/.cache/nemo_git_pull_state"
   echo "true" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "Missing saved HEAD commit hash" "$ZENITY_LOG"
 }
 
@@ -45,7 +45,7 @@ teardown() {
   echo "0000000000000000000000000000000000000000" > "$HOME/.cache/nemo_git_pull_state/head_before_pull"
   echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   grep -q "State Missing" "$ZENITY_LOG"
 }
 
@@ -55,9 +55,9 @@ teardown() {
   echo "false" > "$HOME/.cache/nemo_git_pull_state/was_stashed"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -q "Nothing to Undo" "$ZENITY_LOG"
-  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
+  [[ ! -d "$HOME/.cache/nemo_git_pull_state" ]]
 }
 
 @test "successful reset without stash" {
@@ -71,9 +71,9 @@ teardown() {
   git -C "$REPO_DIR" commit -q -m "change"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
-  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]]
+  [[ ! -d "$HOME/.cache/nemo_git_pull_state" ]]
   grep -q "Unpull Success" "$ZENITY_LOG"
 }
 
@@ -86,8 +86,8 @@ teardown() {
   git -C "$REPO_DIR" commit -q -am "change"
 
   run "$SCRIPT_PATH" "$REPO_DIR/sub"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]]
 }
 
 @test "restores stashed changes after reset" {
@@ -102,10 +102,10 @@ teardown() {
   git -C "$REPO_DIR" commit -q -m "pulled"
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$ORIGINAL_HEAD" ]]
   grep -q "stashed change" "$REPO_DIR/file.txt"
-  [ ! -f "$REPO_DIR/pulled.txt" ]
+  [[ ! -f "$REPO_DIR/pulled.txt" ]]
   grep -q "Unpull Success" "$ZENITY_LOG"
 }
 
@@ -120,7 +120,7 @@ teardown() {
   export ZENITY_QUESTION_STATUS=1
 
   run "$SCRIPT_PATH" "$REPO_DIR"
-  [ "$status" -eq 0 ]
-  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$NEW_HEAD" ]
-  [ -d "$HOME/.cache/nemo_git_pull_state" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$NEW_HEAD" ]]
+  [[ -d "$HOME/.cache/nemo_git_pull_state" ]]
 }
