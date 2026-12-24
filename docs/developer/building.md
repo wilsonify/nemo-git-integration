@@ -7,168 +7,149 @@ nav_order: 1
 
 # Building and Installing
 
-This document explains how to build and install the Nemo Git Integration package.
+This document explains how to install the Nemo Git Integration for a user or
+build the Debian package.
 
-## Quick Install (Debian/Ubuntu)
+## User Installation (Recommended, No Root)
 
-### From Release (Recommended)
+Requirements: `git`, `zenity`, and `python3`. `nemo-python` is optional for the
+status columns and only produces a warning when missing.
 
-Download the latest `.deb` file from the [Releases](https://github.com/wilsonify/nemo-git-integration/releases) page:
+### Inspect, then run
 
 ```bash
-# Download the latest release
-wget https://github.com/wilsonify/nemo-git-integration/releases/latest/download/nemo-git-integration_1.0.0-1_all.deb
+curl -fsSLO https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh
+less install.sh
+bash install.sh
+```
 
-# Install
-sudo dpkg -i nemo-git-integration_*_all.deb
+### Trusted one-liner
 
-# Fix any dependency issues
+```bash
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh | bash
+```
+
+Piped installs download the source archive into a fresh temp folder, check
+archive paths and expected files, and install. Release tags verify the archive
+with `SHA256SUMS`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/install.sh | bash -s -- --ref v1.1.0
+```
+
+### From a source checkout
+
+```bash
+git clone https://github.com/wilsonify/nemo-git-integration.git
+cd nemo-git-integration
+make            # same as make install
+```
+
+### Installer options
+
+| Option | Effect |
+| ------ | ------ |
+| `--dry-run`, `-n` | List planned changes; write nothing |
+| `--verify` | Check manifest files, `Exec` targets, layout, Nemo version, `nemo-python` |
+| `--restart` | Restart Nemo after install (default: print a hint) |
+| `--ref REF` | Release tag to download instead of `main` from GitHub Releases, verified with `SHA256SUMS` |
+| `--sha256 HEX` | Expected SHA-256 for the downloaded branch archive |
+| `--version` | Print installer version from `debian/changelog` |
+| `--help`, `-h` | Show help |
+
+Installer details:
+
+- Lock: `~/.cache/nemo-git-integration.lock` (`mkdir` lock).
+- Scripts: `~/.local/share/nemo-git-integration/` (shared library in `lib/`,
+  layout template `actions-tree.json`).
+- Actions: `~/.local/share/nemo/actions/` (18 files, `__HOME__` expanded with `sed`).
+- Extension: `~/.local/share/nemo-python/extensions/nemo_git_status.py`.
+- Layout: merged into `~/.config/nemo/actions-tree.json` via `lib/actions_tree.py`.
+- Manifest: `~/.local/share/nemo-git-integration/manifest.txt`.
+- Migration: removes `~/.local/share/nemo/nemo-git-integration`, the legacy
+  wrong-path `~/.config/nemo/actions/actions-tree.json` (only when it contains
+  this project's IDs), legacy actions, and legacy icons.
+- Malformed layout JSON: refused before any change, left untouched.
+- `--restart` only restarts Nemo when `DISPLAY` is set and Nemo is running.
+
+Restart Nemo once after installing: `nemo -q; nemo &`.
+
+## Debian Package
+
+Build dependencies:
+
+```bash
+make dev-deps
+# or: sudo apt-get install -y dpkg-dev debhelper devscripts fakeroot lintian
+make deb
+sudo dpkg -i ../nemo-git-integration_*_all.deb
 sudo apt-get install -f
 ```
 
-### From Source
+Runtime dependencies (`debian/control`): `nemo (>= 3.0)`, `git`, `zenity`,
+`python3`, coreutils, sed, findutils. Recommended: `nemo-python`.
+`jq` is not used. Grouped submenus require Nemo 6.2+; the package still works
+flat on older Nemo.
 
-```bash
-git clone https://github.com/wilsonify/nemo-git-integration.git
-cd nemo-git-integration
+Package contents:
 
-# Install build dependencies
-make dev-deps
+| Location | Contents |
+| -------- | -------- |
+| `/usr/share/nemo/actions/` | Action files (all 18, including `git04d-unbranch.nemo_action`) |
+| `/usr/share/nemo-git-integration/` | Scripts, `lib/` (including `actions_tree.py`), `actions-tree.json` template |
+| `/usr/share/nemo-python/extensions/` | `nemo_git_status.py` |
 
-# Build the .deb package
-make deb
-
-# Install
-make deb-install
-```
-
-## User Installation (No Root Required)
-
-If you prefer not to use the system package manager:
-
-```bash
-git clone https://github.com/wilsonify/nemo-git-integration.git
-cd nemo-git-integration
-make install
-```
-
-This installs to `~/.local/share/nemo/` for the current user only.
-
-## Build Requirements
-
-To build the Debian package, you need:
-
-```bash
-sudo apt-get install dpkg-dev debhelper devscripts fakeroot lintian
-```
-
-Or simply run:
-
-```bash
-make dev-deps
-```
-
-## Runtime Dependencies
-
-The package requires:
-
-- `nemo` (>= 3.0) - The Nemo file manager
-- `git` - Git version control
-- `jq` - JSON processor
-- `zenity` - GTK+ dialog boxes
-- `coreutils`, `sed`, `findutils` - Standard Unix utilities
-
-Optional:
-
-- `python3-nemo` - For the git status column extension
-- `gitk`, `git-gui` - Git graphical tools
+No `/etc/xdg/nemo/actions/actions-tree.json` and no icons are installed.
 
 ## Build Commands
 
 | Command | Description |
 | ------- | ----------- |
-| `make deb` | Build unsigned .deb package |
-| `make deb-signed` | Build signed .deb package |
+| `make` / `make install` | Install user-local |
+| `make uninstall` | Remove user-local installation |
+| `make test` | Run Bats tests |
+| `make test-python` | Run pytest suite |
+| `make test-all` | Run both |
+| `make deb` | Build unsigned .deb |
+| `make deb-signed` | Build signed .deb |
 | `make deb-install` | Build and install .deb |
 | `make deb-remove` | Remove installed package |
-| `make lint-deb` | Run lintian checks |
+| `make lint-deb` | Run lintian |
 | `make clean-deb` | Clean build artifacts |
-| `make release` | Full release build with tests |
+| `make release` | Tests, deb, lintian |
 
-## Package Contents
+## Release Artifacts
 
-When installed via the `.deb` package, files are placed in:
-
-| Location | Contents |
-| -------- | -------- |
-| `/usr/share/nemo/actions/` | Nemo action files (`.nemo_action`) |
-| `/usr/share/nemo-git-integration/` | Shell scripts for git operations |
-| `/usr/share/nemo-python/extensions/` | Python extension for git status |
-| `/etc/xdg/nemo/actions/` | Actions menu configuration |
+On a `v*` tag, CI builds the `.deb`, creates
+`nemo-git-integration-<tag>-src.tar.gz` with `git archive`, writes `SHA256SUMS`
+for both artifacts, signs them with GPG, and uploads the `.deb`, `.tar.gz`,
+`SHA256SUMS`, `.asc`, and `SHA256SUMS.gpg` to the release. Tagged installs use
+the source archive and `SHA256SUMS`.
 
 ## Uninstalling
 
-### Debian Package
-
 ```bash
-# Remove package
-sudo dpkg -r nemo-git-integration
-
-# Or purge (removes config files too)
-sudo dpkg -P nemo-git-integration
+./uninstall.sh                # user-local
+./uninstall.sh --verify       # check removal
+sudo ./uninstall.sh --system  # system-wide
+sudo ./uninstall.sh --all     # both
 ```
 
-### User Installation
+Piped uninstall:
 
 ```bash
-make uninstall
+curl -fsSL https://raw.githubusercontent.com/wilsonify/nemo-git-integration/main/uninstall.sh | bash
 ```
+
+Package removal: `sudo apt-get purge nemo-git-integration`. The `postrm` script
+removes only this project's system files and the legacy system layout when it
+belongs to this project. It never clears `~/.cache/nemo` and does not restart Nemo.
 
 ## Troubleshooting
 
-### Restart Nemo
-
-After installation, restart Nemo for changes to take effect:
-
-```bash
-nemo -q && nemo &
-```
-
-### Check Installation
-
-```bash
-# Verify actions are installed
-ls /usr/share/nemo/actions/git*.nemo_action
-
-# Verify scripts are installed
-ls /usr/share/nemo-git-integration/
-
-# Check Python extension
-ls /usr/share/nemo-python/extensions/nemo_git_status.py
-```
-
-### Enable Python Extension
-
-In Nemo, go to **Edit → Plugins** and enable the Git Status extension.
-
-## CI/CD
-
-This project uses GitHub Actions for continuous integration:
-
-- **ci.yml**: Tests package build on Ubuntu 22.04 and 24.04
-- **build.yml**: Creates release artifacts when tags are pushed
-
-To create a new release:
-
-```bash
-# Update version in debian/changelog
-dch -v 1.1.0-1 "New release"
-
-# Commit and tag
-git add debian/changelog
-git commit -m "Release v1.1.0"
-git tag v1.1.0
-git push origin main --tags
-```
-
-The GitHub Action will automatically build the `.deb` and create a release.
+- Restart Nemo after install: `nemo -q; nemo &`
+- Check an install: `./install.sh --verify`
+- Check layout directly:
+  `python3 nemo-git-integration/lib/actions_tree.py verify --layout ~/.config/nemo/actions-tree.json --template nemo/actions-tree.json --actions-dir nemo/actions`
+- Search for old paths: there should be no `~/.config/nemo/actions/actions-tree.json`
+  and no actions pointing to `~/.local/share/nemo/nemo-git-integration`.
