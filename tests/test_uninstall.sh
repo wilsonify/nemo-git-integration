@@ -64,27 +64,27 @@ EOF
   echo keep > "$HOME/.cache/nemo/keep.txt"
 
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]
-  [ -f "$ACTIONS_DIR/custom.nemo_action" ]
-  [ ! -d "$SCRIPTS_DIR" ]
-  [ ! -d "$LEGACY_SCRIPTS_DIR" ]
-  [ ! -f "$EXT_DIR/nemo_git_status.py" ]
-  [ ! -d "$EXT_DIR/__pycache__" ]
-  [ ! -f "$HOME/.local/share/icons/add-file.png" ]
-  [ -f "$HOME/.local/share/icons/custom.png" ]
-  [ ! -f "$HOME/.cache/nemo_git_prev_branch" ]
-  [ ! -f "$HOME/.cache/nemo_git_current_branch" ]
-  [ ! -f "$HOME/.cache/nemo_git_branch_created" ]
-  [ ! -d "$HOME/.cache/nemo_git_pull_state" ]
-  [ -f "$HOME/.cache/nemo/keep.txt" ]
+  [[ "$status" -eq 0 ]]
+  [[ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]]
+  [[ -f "$ACTIONS_DIR/custom.nemo_action" ]]
+  [[ ! -d "$SCRIPTS_DIR" ]]
+  [[ ! -d "$LEGACY_SCRIPTS_DIR" ]]
+  [[ ! -f "$EXT_DIR/nemo_git_status.py" ]]
+  [[ ! -d "$EXT_DIR/__pycache__" ]]
+  [[ ! -f "$HOME/.local/share/icons/add-file.png" ]]
+  [[ -f "$HOME/.local/share/icons/custom.png" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_prev_branch" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_current_branch" ]]
+  [[ ! -f "$HOME/.cache/nemo_git_branch_created" ]]
+  [[ ! -d "$HOME/.cache/nemo_git_pull_state" ]]
+  [[ -f "$HOME/.cache/nemo/keep.txt" ]]
 }
 
 @test "uninstall removes the Git submenu but keeps user layout entries" {
   write_layout_with_ours
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ -f "$LAYOUT" ]
+  [[ "$status" -eq 0 ]]
+  [[ -f "$LAYOUT" ]]
   python3 - "$LAYOUT" <<'PY'
 import json, sys
 doc = json.load(open(sys.argv[1]))
@@ -100,15 +100,15 @@ assert "another.nemo_action" in uuids
 assert "nemo-git-integration-git" not in uuids
 assert not any(str(u).startswith("git0") for u in uuids), uuids
 PY
-  [ "$(find "$(dirname "$LAYOUT")" -maxdepth 1 -name 'actions-tree.json.bak.*' | wc -l)" -eq 1 ]
+  [[ "$(find "$(dirname "$LAYOUT")" -maxdepth 1 -name 'actions-tree.json.bak.*' | wc -l)" -eq 1 ]]
 }
 
 @test "uninstall deletes the layout file when only our submenu is present" {
   mkdir -p "$(dirname "$LAYOUT")"
   cp "$BATS_TEST_DIRNAME/../nemo/actions-tree.json" "$LAYOUT"
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ ! -f "$LAYOUT" ]
+  [[ "$status" -eq 0 ]]
+  [[ ! -f "$LAYOUT" ]]
 }
 
 @test "uninstall leaves malformed layout untouched and reports failure" {
@@ -116,34 +116,34 @@ PY
   printf '{broken json\n' > "$LAYOUT"
   touch "$ACTIONS_DIR/git01a-init.nemo_action"
   run bash "$UNINSTALL"
-  [ "$status" -ne 0 ]
-  [ "$(cat "$LAYOUT")" = '{broken json' ]
-  [ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]
+  [[ "$status" -ne 0 ]]
+  [[ "$(cat "$LAYOUT")" = '{broken json' ]]
+  [[ ! -f "$ACTIONS_DIR/git01a-init.nemo_action" ]]
 }
 
 @test "uninstall removes the legacy wrong-path layout only when it is ours" {
   write_legacy_layout
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ ! -f "$LEGACY_LAYOUT" ]
+  [[ "$status" -eq 0 ]]
+  [[ ! -f "$LEGACY_LAYOUT" ]]
 
   mkdir -p "$(dirname "$LEGACY_LAYOUT")"
   printf '{"toplevel": []}\n' > "$LEGACY_LAYOUT"
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
-  [ -f "$LEGACY_LAYOUT" ]
+  [[ "$status" -eq 0 ]]
+  [[ -f "$LEGACY_LAYOUT" ]]
 }
 
 @test "uninstall is idempotent" {
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
 
 @test "uninstall handles missing files gracefully" {
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
 
 @test "piped uninstall finds the installed helper and updates the layout" {
@@ -151,11 +151,11 @@ PY
   mkdir -p "$SCRIPTS_DIR/lib"
   cp "$BATS_TEST_DIRNAME/../nemo-git-integration/lib/actions_tree.py" "$SCRIPTS_DIR/lib/"
   run bash -c "bash < '$UNINSTALL'"
-  [ "$status" -eq 0 ]
-  [ -f "$LAYOUT" ]
+  [[ "$status" -eq 0 ]]
+  [[ -f "$LAYOUT" ]]
   grep -q '"uuid": "user-action.nemo_action"' "$LAYOUT"
   ! grep -q '"uuid": "nemo-git-integration-git"' "$LAYOUT"
-  [ ! -d "$SCRIPTS_DIR" ]
+  [[ ! -d "$SCRIPTS_DIR" ]]
 }
 
 # ========================================
@@ -164,7 +164,7 @@ PY
 
 @test "uninstall --help shows usage" {
   run bash "$UNINSTALL" --help
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" =~ "Usage:" ]]
   [[ "$output" =~ "--system" ]]
   [[ "$output" =~ "--all" ]]
@@ -173,13 +173,13 @@ PY
 
 @test "uninstall -h shows usage" {
   run bash "$UNINSTALL" -h
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" =~ "Usage:" ]]
 }
 
 @test "uninstall rejects unknown options" {
   run bash "$UNINSTALL" --unknown-option
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "Unknown option" ]]
 }
 
@@ -191,7 +191,7 @@ PY
   CLEAN_HOME=$(mktemp -d)
   mkdir -p "$CLEAN_HOME/.cache"
   HOME="$CLEAN_HOME" run bash "$UNINSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" =~ "All nemo-git-integration files successfully removed" ]]
   rm -rf "$CLEAN_HOME"
 }
@@ -199,35 +199,35 @@ PY
 @test "uninstall --verify detects user action files" {
   touch "$ACTIONS_DIR/git01a-init.nemo_action"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User action: git01a-init.nemo_action" ]]
 }
 
 @test "uninstall --verify detects user scripts directory" {
   mkdir -p "$SCRIPTS_DIR"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User scripts directory" ]]
 }
 
 @test "uninstall --verify detects legacy scripts directory" {
   mkdir -p "$LEGACY_SCRIPTS_DIR"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "Legacy user scripts directory" ]]
 }
 
 @test "uninstall --verify detects Python extension" {
   touch "$EXT_DIR/nemo_git_status.py"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User Python extension" ]]
 }
 
 @test "uninstall --verify detects layout entries" {
   write_layout_with_ours
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User config file" ]]
 }
 
@@ -235,28 +235,28 @@ PY
   mkdir -p "$(dirname "$LAYOUT")"
   printf '{broken\n' > "$LAYOUT"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User config file" ]]
 }
 
 @test "uninstall --verify detects legacy layout file" {
   write_legacy_layout
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "Legacy user layout file" ]]
 }
 
 @test "uninstall --verify detects icon files" {
   touch "$HOME/.local/share/icons/add-file.png"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User icon: add-file.png" ]]
 }
 
 @test "uninstall --verify detects state files" {
   touch "$HOME/.cache/nemo_git_prev_branch"
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "User state file: nemo_git_prev_branch" ]]
 }
 
@@ -268,7 +268,7 @@ PY
   touch "$TEST_HOME2/.local/share/icons/add-file.png"
 
   HOME="$TEST_HOME2" run bash "$UNINSTALL" --verify
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" =~ "Files/directories found: 3" ]]
   rm -rf "$TEST_HOME2"
 }
@@ -281,8 +281,8 @@ PY
   touch "$HOME/.cache/nemo_git_prev_branch"
 
   run bash "$UNINSTALL"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run bash "$UNINSTALL" --verify
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" =~ "All nemo-git-integration files successfully removed" ]]
 }
