@@ -1,43 +1,57 @@
 #!/bin/bash
+set -u
 
-TARGET_DIR="$1"
-shift
-SELECTED_FILES=("$@")
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${NEMO_GIT_LIB_DIR:-$SCRIPT_DIR/../lib}"
 
-# Step 1: Navigate
-cd "$TARGET_DIR" || {
-  zenity --error --title="Directory Error" --text="Cannot access: $TARGET_DIR"
-  exit 1
-}
+source "$LIB_DIR/git-context.sh"
+source "$LIB_DIR/git-feedback.sh"
+source "$LIB_DIR/git-validation.sh"
 
-# Step 2: Validate Git repo
-if [ ! -d ".git" ]; then
-  zenity --error --title="Not a Git Repository" --text="This is not a Git repository."
+fb_require_zenity || exit 1
+
+TARGET_DIR="${1:-}"
+shift || true
+SELECTED_FILES=()
+for file in "$@"; do
+  SELECTED_FILES+=("$(git_context_abs_path "$TARGET_DIR" "$file")")
+done
+
+if ! REPO_ROOT=$(git_validate_repo_dir "$TARGET_DIR"); then
   exit 1
 fi
+git_validate_selected_files "${#SELECTED_FILES[@]}" || exit 1
 
-# Step 3: Confirm intent
-zenity --question --title="Git Add" --text="Add selected files to staging?" || exit 0
+if ! fb_question "Git Add" "Add selected files to staging?"; then
+  exit 0
+fi
 
-# Step 4: Run git add and collect output
-ADDED_FILES=""
+STAGED=()
+ERRORS=()
 for file in "${SELECTED_FILES[@]}"; do
-  # Validate file path to prevent command injection (check for dangerous characters)
-  if [[ "$file" =~ \$ ]] || [[ "$file" =~ \` ]] || [[ "$file" =~ \| ]] || [[ "$file" =~ \; ]] || [[ "$file" =~ \& ]]; then
-    zenity --error --title="Invalid File Path" --text="Invalid file path detected:\n$file"
-    exit 1
-  fi
-  if git add "$file" 2>/dev/null; then
-    ADDED_FILES+="$file\n"
+  if OUTPUT=$(git -C "$REPO_ROOT" add -- "$file" 2>&1); then
+    STAGED+=("$file")
   else
-    zenity --warning --title="Add Warning" --text="Failed to add: $file"
+    ERRORS+=("$file: $OUTPUT")
   fi
 done
 
-# Step 5: Show results
-if [ -n "$ADDED_FILES" ]; then
-  zenity --info --title="Git Add Successful" \
-    --text="Staged the following files:\n$ADDED_FILES"
+if [ "${#ERRORS[@]}" -gt 0 ]; then
+  MSG=""
+  for e in "${ERRORS[@]}"; do MSG+="$e\n"; done
+  if [ "${#STAGED[@]}" -gt 0 ]; then
+    fb_warning "Add Incomplete" "Some files could not be added:\n\n$MSG"
+  else
+    fb_error "Git Add Failed" "Could not add selected files:\n\n$MSG"
+  fi
+  exit 1
+fi
+
+if [ "${#STAGED[@]}" -gt 0 ]; then
+  MSG=""
+  for f in "${STAGED[@]}"; do MSG+="$f\n"; done
+  BRANCH=$(git_context_branch "$REPO_ROOT" 2>/dev/null || printf 'unknown')
+  fb_info "Git Add Successful" "Repository: $REPO_ROOT\nBranch: '$BRANCH'\nStaged the following files:\n$MSG"
 else
-  zenity --warning --title="Nothing Added" --text="No files were successfully added."
+  fb_warning "Nothing Added" "No files were successfully added."
 fi
