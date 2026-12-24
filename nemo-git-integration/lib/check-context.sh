@@ -29,11 +29,11 @@ case "$MODE" in
     ;;
   pull-state)
     ROOT=$(git_context_repo_root "$TARGET") || exit 1
-    [ -f "$HOME/.cache/nemo_git_pull_state/head_before_pull" ]
+    [[ -f "$HOME/.cache/nemo_git_pull_state/head_before_pull" ]]
     ;;
   branch-state)
     ROOT=$(git_context_repo_root "$TARGET") || exit 1
-    [ -f "$HOME/.cache/nemo_git_prev_branch" ] && [ -f "$HOME/.cache/nemo_git_current_branch" ]
+    [[ -f "$HOME/.cache/nemo_git_prev_branch" ]] && [[ -f "$HOME/.cache/nemo_git_current_branch" ]]
     ;;
   *)
     exit 1
