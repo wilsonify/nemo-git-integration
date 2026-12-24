@@ -1,6 +1,7 @@
 [Nemo Action]
-Name=Git UnAdd
-Comment=UnAdd file
-Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04f-unadd.sh "%P"
-Selection=s
+Name=Unstage Selected
+Comment=Remove the selected files from the staging area
+Exec=__HOME__/.local/share/nemo-git-integration/s04-delete/s04f-unadd.sh "%P" "%F"
+Selection=notnone
 Extensions=any
+Conditions=exec __HOME__/.local/share/nemo-git-integration/lib/check-context.sh repo %F;
