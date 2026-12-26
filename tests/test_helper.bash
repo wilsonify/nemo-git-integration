@@ -41,10 +41,12 @@ setup_sandbox() {
   git config --global init.defaultBranch main
   git config --global user.name "CI Runner"
   git config --global user.email "ci@example.com"
+  git config --global core.quotePath false
 }
 
 teardown_sandbox() {
-  rm -rf "$TEST_DIR" "$SANDBOX_DIR" "$TEST_HOME"
+  # Tests may mock rm on PATH; use the system rm so teardown still cleans up.
+  command -p rm -rf "$TEST_DIR" "$SANDBOX_DIR" "$TEST_HOME"
 }
 
 make_repo() {
