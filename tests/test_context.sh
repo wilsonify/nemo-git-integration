@@ -14,6 +14,7 @@ setup() {
   git config --global init.defaultBranch main
   git config --global user.name "CI Runner"
   git config --global user.email "ci@example.com"
+  git config --global core.quotePath false
   LIB="$BATS_TEST_DIRNAME/../nemo-git-integration/lib"
   CHECK="$LIB/check-context.sh"
   chmod +x "$CHECK"
