@@ -14,7 +14,7 @@ git_validate_directory() {
 git_validate_writable_directory() {
   local dir="${1:-}"
   if [[ -z "$dir" ]] || [[ ! -d "$dir" ]] || [[ ! -w "$dir" ]]; then
-    fb_error "Invalid Destination" "Destination folder is not valid or writable:\n${dir:-<empty>}"
+    fb_error "Directory Error" "Destination folder is not valid or writable:\n${dir:-<empty>}"
     return 1
   fi
 }
