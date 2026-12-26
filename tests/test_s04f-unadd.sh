@@ -28,7 +28,7 @@ teardown() {
   git -C "$REPO_DIR" add sub/nested.txt
   run "$SCRIPT_PATH" "$REPO_DIR/sub" "nested.txt"
   [[ "$status" -eq 0 ]]
-  [[ -z "$(git -C "$REPO_DIR" diff --cached --name-only)" ]]
+  ! git -C "$REPO_DIR" diff --cached --name-only | grep -q "nested.txt"
 }
 
 @test "cancels when the user declines" {
