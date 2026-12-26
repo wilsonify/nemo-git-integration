@@ -39,6 +39,7 @@ teardown() {
 @test "uses the upstream remote name instead of hardcoded origin" {
   git init -q --bare "$TEST_DIR/upstream.git"
   git -C "$REPO_DIR" remote rename origin upstream
+  git -C "$REPO_DIR" remote set-url upstream "$TEST_DIR/upstream.git"
   git -C "$REPO_DIR" push -q -u upstream main
   EXPECTED_REMOTE=$(git -C "$REPO_DIR" rev-parse HEAD~1)
 
