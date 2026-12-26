@@ -31,7 +31,7 @@ class TestGitIntegration:
             repo_path = Path(tmpdir)
             
             # Initialize git repo
-            subprocess.run(["git", "init"], cwd=repo_path, capture_output=True, check=True)
+            subprocess.run(["git", "init", "-b", "main"], cwd=repo_path, capture_output=True, check=True)
             subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo_path, check=True)
             subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo_path, check=True)
             
@@ -182,7 +182,7 @@ class TestGitIntegration:
             repo_path = Path(tmpdir)
             
             # Initialize git repo
-            subprocess.run(["git", "init"], cwd=repo_path, capture_output=True, check=True)
+            subprocess.run(["git", "init", "-b", "main"], cwd=repo_path, capture_output=True, check=True)
             subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo_path, check=True)
             subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo_path, check=True)
             
@@ -216,7 +216,7 @@ class TestErrorHandling:
             repo_path = Path(tmpdir)
             
             # Initialize git repo
-            subprocess.run(["git", "init"], cwd=repo_path, capture_output=True, check=True)
+            subprocess.run(["git", "init", "-b", "main"], cwd=repo_path, capture_output=True, check=True)
             
             # Corrupt the git directory by removing .git
             git_dir = repo_path / ".git"
