@@ -87,7 +87,7 @@ for name in files:
     execline = get("Exec")
     assert execline.startswith("__HOME__/.local/share/nemo-git-integration/"), (name, execline)
     assert "nemo/nemo-git-integration" not in execline, (name, execline)
-    rel = execline.split('"')[0][len("__HOME__/.local/share/nemo-git-integration/"):]
+    rel = execline.split('"')[0].strip()[len("__HOME__/.local/share/nemo-git-integration/"):]
     script_path = os.path.join(root, "nemo-git-integration", rel)
     assert os.path.isfile(script_path), (name, script_path)
 
